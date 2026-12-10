@@ -1,0 +1,16 @@
+{
+  "rotulo": "v4-kit",
+  "versao": "/home/user/orquestrador-dados/versoes/v4",
+  "hash_versao": "391c7d6c1e3a574e",
+  "claude": "2.1.341 (Claude Code)",
+  "terraform": "Terraform v1.9.8",
+  "checkov": "3.4.14",
+  "modelo": "padrão",
+  "demo_usada": "/home/user/orquestrador-dados/versoes/v4/examples/demo-pipeline",
+  "diferencas_demo_vs_cenario": [
+    "Files cenario/demo-pipeline/README.md and examples/demo-pipeline/README.md differ",
+    "Files cenario/demo-pipeline/project.exemplo.md and examples/demo-pipeline/project.exemplo.md differ",
+    "Files cenario/demo-pipeline/scripts/run_tests.py and examples/demo-pipeline/scripts/run_tests.py differ"
+  ],
+  "inicio": "2026-12-10T16:18:58"
+}

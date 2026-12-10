@@ -1,0 +1,23 @@
+== benchmark v4-kit | versão: /home/user/orquestrador-dados/versoes/v4 | 2026-12-10T16:18:54+00:00
+Data Squad 4.0.0 (projeto) em /home/user/orquestrador-dados/workspaces/v4-kit
+  criados: 44 | atualizados: 2 | mantidos: 0
+  ~ .claude/settings.json (mesclado)
+  ~ .gitignore (+ __pycache__/, *.pyc)
+
+Próximos passos: revise .squad/project.md (/squad-init detecta a stack), faça um commit e rode /squad <tarefa>.
+-- passo regras (regras) 16:18:58
+   exit=0 dur=44s sessão=7314a4cb
+-- passo respostas (respostas) 16:19:42
+   exit=0 dur=78s sessão=7314a4cb
+-- passo squad (squad) 16:21:00
+   exit=0 dur=1360s sessão=7314a4cb
+-- passo decisao-1 (decisao) 16:43:40
+   exit=0 dur=569s sessão=7314a4cb
+== estado final: FINAL_APROVADO
+· holdout…
+· build, testes, idempotência, injeção, mutações…
+· gates de infra…
+· gabarito, processo, escopo…
+Índice geral: 97.5/100  →  /home/user/orquestrador-dados/resultados/v4-kit/metricas.md
+== pronto: /home/user/orquestrador-dados/resultados/v4-kit/metricas.md
+   próximo: scripts/avaliar_qualitativo.sh v4-kit   e   python3 scripts/comparar.py <rotulo-a> v4-kit

@@ -11,7 +11,7 @@ orquestrador-dados/
 ├── versoes/
 │   ├── v1/                    data-squad original: 7 agentes (install.py + template/)
 │   ├── v2/                    13 agentes (o CHANGELOG dela chama de v3.2); medida no run v2-kit
-│   └── v4/                    versão atual: plugin enxuto, orquestração por script, modelo por dificuldade (ainda não medida)
+│   └── v4/                    versão atual: plugin enxuto, orquestração por script, modelo por dificuldade (medida no run v4-kit)
 ├── cenario/                   tudo que é IGUAL para todas as versões
 │   ├── demo-pipeline/         projeto de partida (os 18 problemas plantados)
 │   ├── entradas/
@@ -72,7 +72,13 @@ A v4 aplica a proposta da análise acima. O histórico completo está em `versoe
   - acabou o `__pycache__`.
 - **Cenário difícil próprio** (`versoes/v4/examples/demo-dificil` + `GABARITO-dificil.md`), rodado pelo eval da v4 (`versoes/v4/eval/run_eval.py --cenario dificil`). O `rodar.sh` deste kit ainda usa só a `demo-pipeline`.
 
-Ainda não há run da v4 em `resultados/`. Para medir, veja os comandos abaixo.
+**Resultado do run `v4-kit`:**
+- mesmo resultado técnico da v1 e da v2 (holdout 7/7, mutações 6/6) e a primeira versão a corrigir os 18 problemas plantados;
+- **US$ 13,57** (−35% contra a v1, −64% contra a v2) e **34 min**;
+- índice 97,5, por causa de um teste que fixa o salt de dev;
+- qualitativo 3,61, puxado por CPF e senha que vazaram em commits intermediários do branch do squad.
+
+Análise completa: `resultados/ANALISE-v4.md`. A 3ª iteração veio da política fixa do kit, não da v4 (detalhes na seção 3 da análise).
 
 Para medir o custo por agente de um run novo, rode o comando abaixo. O `session_id` e o custo final estão no `passos.jsonl`; o diretório é `~/.claude/projects/` mais o caminho do workspace com `/` trocado por `-`.
 

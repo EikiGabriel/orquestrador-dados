@@ -1,0 +1,43 @@
+{
+  "iter": 3,
+  "modo": "G",
+  "arquivos": [
+    "README.md",
+    "infra/main.tf",
+    "infra/variables.tf",
+    "scripts/run_checks.py",
+    "scripts/run_pipeline.py",
+    "scripts/run_tests.py",
+    "tests/adversarial/mutacoes.json",
+    "tests/assert_br011_sem_empate_de_versao.sql"
+  ],
+  "areas": {
+    "docs": 1,
+    "infra": 2,
+    "dados": 3,
+    "testes-adv": 1,
+    "testes": 1
+  },
+  "decisoes": [
+    {
+      "agente": "seguranca",
+      "chamar": true,
+      "motivo": "tickets abertos H-1, H-2; 2 arquivo(s) de infra/config mudaram"
+    },
+    {
+      "agente": "regras-negocio (AUDITAR)",
+      "chamar": true,
+      "motivo": "3 arquivo(s) de dados mudaram"
+    },
+    {
+      "agente": "eng-orquestracao (LEVE)",
+      "chamar": false,
+      "motivo": "nada de agendamento no diff"
+    },
+    {
+      "agente": "testador-adversarial (ESCREVER)",
+      "chamar": false,
+      "motivo": "testes já escritos; a execução é por script"
+    }
+  ]
+}

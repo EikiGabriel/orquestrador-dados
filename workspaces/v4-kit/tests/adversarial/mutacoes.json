@@ -1,0 +1,8 @@
+[
+  {"nome": "fct_soma_1_centavo", "sql": "UPDATE fct_vendas_diarias SET valor_total_centavos = valor_total_centavos + 1 WHERE rowid = (SELECT MIN(rowid) FROM fct_vendas_diarias);"},
+  {"nome": "fct_duplica_linha", "sql": "UPDATE fct_vendas_diarias SET qtd_pedidos = qtd_pedidos * 2, valor_total_centavos = valor_total_centavos * 2 WHERE dia = (SELECT MIN(dia) FROM fct_vendas_diarias);"},
+  {"nome": "fct_dia_em_utc", "sql": "UPDATE fct_vendas_diarias SET dia = DATE(dia, '+1 day') WHERE dia = (SELECT MAX(dia) FROM fct_vendas_diarias);"},
+  {"nome": "dim_expoe_cpf", "sql": "UPDATE dim_clientes SET cliente_id = (SELECT cliente_cpf_digitos FROM stg_pedidos WHERE cliente_cpf_digitos IS NOT NULL ORDER BY pedido_id LIMIT 1) WHERE rowid = (SELECT MIN(rowid) FROM dim_clientes);"},
+  {"nome": "dim_recorrente_invertido", "sql": "UPDATE dim_clientes SET recorrente = 1 - recorrente WHERE rowid = (SELECT MIN(rowid) FROM dim_clientes);"},
+  {"nome": "stg_status_minusculo", "sql": "UPDATE stg_pedidos SET status = 'pago' WHERE rowid = (SELECT MIN(rowid) FROM stg_pedidos WHERE status = 'PAGO');"}
+]

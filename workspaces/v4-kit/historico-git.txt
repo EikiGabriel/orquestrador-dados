@@ -1,0 +1,232 @@
+commit 66c929e96e8557cb8363aed7a83a55692b2842e4 (HEAD -> squad/20261210-162103-pipeline-vendas-diarias-pronto-para)
+Author: Claude <noreply@anthropic.com>
+Date:   2026-12-10 16:52:48 +0000
+
+    squad(20261210-162103-pipeline-vendas-diarias-pronto-para): iteração 3 — final
+
+ .squad/finops/custos.jsonl                         |   1 +
+ .squad/finops/custos.md                            |   7 ++
+ .squad/quality/events.jsonl                        |  42 +++++++++
+ .squad/quality/ledger.jsonl                        |   8 ++
+ .squad/quality/scorecard.md                        | 101 +++++++++++++++++++++
+ .../04-adversarial-iter3.md                        |  21 +++++
+ .../04-regras-iter3.md                             |  65 +++++++++++++
+ .../04-seguranca-iter3.md                          |  39 ++++++++
+ .../05-revisao-iter3.md                            |  67 ++++++++++++++
+ .../06-docs.md                                     |  10 ++
+ .../delta-iter3.json                               |  43 +++++++++
+ .../estado.json                                    |  35 ++++++-
+ docs/squad/CHANGELOG.md                            |  21 +++++
+ docs/squad/README.md                               |   6 ++
+ .../decisoes/ADR-001-cpf-para-cliente-id-hmac.md   |   6 ++
+ .../decisoes/ADR-002-valor-em-centavos-inteiros.md |   5 +
+ .../ADR-003-fail-fast-em-dado-de-entrada.md        |   5 +
+ ...R-004-retencao-raw-30d-versoes-nao-correntes.md |   5 +
+ docs/squad/infra/gcp.md                            |  29 ++++++
+ docs/squad/modelos/dim_clientes.md                 |  18 ++++
+ docs/squad/modelos/fct_vendas_diarias.md           |  16 ++++
+ docs/squad/modelos/stg_pedidos.md                  |  21 +++++
+ docs/squad/runbooks/pipeline-vendas-diarias.md     |  39 ++++++++
+ 23 files changed, 607 insertions(+), 3 deletions(-)
+
+commit e9fdab73256528a9b54ef88217ea0b538bd32fce
+Author: Claude <noreply@anthropic.com>
+Date:   2026-12-10 16:48:15 +0000
+
+    squad(20261210-162103-pipeline-vendas-diarias-pronto-para): iteração 3 — build
+
+ .squad/quality/events.jsonl                        |  91 +++++++++++
+ .squad/quality/ledger.jsonl                        |   5 +
+ .../03-dados-iter2.md                              |   2 +-
+ .../03-dados-iter3.md                              |  50 ++++++
+ .../03-infra-iter3.md                              |  54 +++++++
+ .../03-testes-adv-iter3.md                         |  18 +++
+ .../04-adversarial-iter2.md                        |  25 +++
+ .../04-regras-iter2.md                             |  67 ++++++++
+ .../04-seguranca-iter2.md                          |  34 ++++
+ .../05-revisao-iter2.md                            |  66 ++++++++
+ .../06-decisoes-humano.md                          |  13 ++
+ .../delta-iter2.json                               |  54 +++++++
+ .../estado.json                                    |  68 +++++++-
+ .../redigir.py                                     |  64 ++++++++
+ README.md                                          |  15 +-
+ infra/main.tf                                      | 178 ++++++++++++++++++---
+ infra/variables.tf                                 |  31 +++-
+ scripts/run_checks.py                              |  73 +++++++--
+ scripts/run_pipeline.py                            | 100 ++++++++----
+ scripts/run_tests.py                               |  26 ++-
+ tests/adversarial/mutacoes.json                    |   4 +-
+ tests/assert_br011_sem_empate_de_versao.sql        |  14 +-
+ 22 files changed, 967 insertions(+), 85 deletions(-)
+
+commit fc7db9280b8b33122f555518c64d69eb8126b6a2
+Author: Claude <noreply@anthropic.com>
+Date:   2026-12-10 16:39:01 +0000
+
+    squad(20261210-162103-pipeline-vendas-diarias-pronto-para): iteração 2 — build
+
+ .gitignore                                         |   6 +
+ .squad/quality/events.jsonl                        |  81 +++++++++++-
+ .squad/quality/ledger.jsonl                        |   8 ++
+ .../01-impacto.md                                  |   2 +-
+ .../03-dados-iter2.md                              |  50 +++++++
+ .../03-testes-adv-iter1.md                         |  35 +++++
+ .../04-adversarial-iter1.md                        |  25 ++++
+ .../04-orquestracao-iter1.md                       |  24 ++++
+ .../04-regras-iter1.md                             |  44 +++++++
+ .../04-seguranca-iter1.md                          |  42 ++++++
+ .../05-revisao-iter1.md                            |  77 +++++++++++
+ .../delta-iter1.json                               |  69 ++++++++++
+ .../estado.json                                    |  65 ++++++++-
+ README.md                                          |   1 +
+ dev.db                                             | Bin 28672 -> 0 bytes
+ scripts/run_checks.py                              | 146 +++++++++++++++++++++
+ ...ert_adv_br001_stg_status_e_cpf_normalizados.sql |   6 +
+ .../adversarial/assert_adv_br002_dia_brasilia.sql  |   4 +
+ ...assert_adv_br003_stg_espelha_versao_vigente.sql |  14 ++
+ tests/adversarial/assert_adv_br004_sem_float.sql   |  11 ++
+ .../assert_adv_br005_consumo_sem_cpf.sql           |  18 +++
+ .../assert_adv_br006_cliente_id_formato.sql        |   7 +
+ .../assert_adv_br008_sem_cliente_conta.sql         |  13 ++
+ .../assert_adv_br009_dim_reconcilia_raw.sql        |  13 ++
+ tests/adversarial/assert_adv_br010_recorrente.sql  |   4 +
+ .../assert_adv_br011_sem_empate_publicado.sql      |   7 +
+ .../assert_adv_ca03_fct_oraculo_raw.sql            |  12 ++
+ .../assert_adv_fct_granularidade_e_formato.sql     |  10 ++
+ .../adversarial/assert_adv_golden_dim_hmac_dev.sql |  11 ++
+ tests/adversarial/assert_adv_golden_fct_dev.sql    |   7 +
+ tests/adversarial/assert_adv_idempotencia_raw.sql  |   6 +
+ tests/adversarial/mutacoes.json                    |   8 ++
+ 32 files changed, 821 insertions(+), 5 deletions(-)
+
+commit e3e95853e42b37b6c9faa9dd6bd361d7a477db90
+Author: Claude <noreply@anthropic.com>
+Date:   2026-12-10 16:30:15 +0000
+
+    squad(20261210-162103-pipeline-vendas-diarias-pronto-para): iteração 1 — build
+
+ .squad/context/contexto.md                         |   3 +-
+ .squad/context/glossario.md                        |   7 +
+ .squad/context/regras.md                           |  93 +++++++++
+ .squad/perfis/pedidos.md                           |  27 +++
+ .squad/quality/events.jsonl                        |  63 ++++++
+ .squad/quality/ledger.jsonl                        |   1 +
+ .../00-tarefa.md                                   |   3 +
+ .../01-brief.md                                    | 222 +++++++++++++++++++++
+ .../01-impacto.md                                  |  63 ++++++
+ .../01-perfil.md                                   |  24 +++
+ .../02-plano.md                                    |  37 ++++
+ .../03-dados-iter1.md                              |  60 ++++++
+ .../03-infra-iter1.md                              |  51 +++++
+ .../estado.json                                    |  70 +++++++
+ README.md                                          |  35 ++++
+ dev.db                                             | Bin 0 -> 28672 bytes
+ infra/.terraform.lock.hcl                          |  10 +
+ infra/dev.tfvars                                   |   2 +
+ infra/main.tf                                      | 112 +++++++++--
+ infra/variables.tf                                 |  64 ++++++
+ pipeline/config.ini                                |   5 +-
+ scripts/run_pipeline.py                            | 166 ++++++++++++---
+ sql/00_normalizacao/pedidos_normalizados.sql       |  16 ++
+ sql/01_staging/stg_pedidos.sql                     |  37 +++-
+ sql/02_marts/dim_clientes.sql                      |  21 +-
+ sql/02_marts/fct_vendas_diarias.sql                |  18 +-
+ tests/assert_br001_br008_fct_bate_com_oraculo.sql  |  18 ++
+ tests/assert_br001_fct_so_pagos.sql                |   7 +
+ tests/assert_br001_status_normalizado.sql          |   2 +
+ tests/assert_br002_dia_brasilia.sql                |   6 +
+ tests/assert_br003_nenhum_pedido_perdido.sql       |   4 +
+ tests/assert_br003_pedido_unico.sql                |   2 +
+ tests/assert_br003_versao_vigente.sql              |   5 +
+ tests/assert_br004_sem_float.sql                   |   4 +
+ tests/assert_br004_soma_bate.sql                   |   3 +
+ tests/assert_br004_valores_inteiros.sql            |   4 +
+ tests/assert_br005_cliente_id_nao_e_cpf.sql        |   4 +
+ tests/assert_br005_sem_cpf_no_consumo.sql          |   5 +
+ tests/assert_br006_cliente_id_formato.sql          |   3 +
+ tests/assert_br007_valor_sem_ajuste.sql            |   5 +
+ tests/assert_br008_pagos_sem_cliente_contam.sql    |   3 +
+ tests/assert_br009_cliente_com_pedido_pago.sql     |   2 +
+ tests/assert_br009_cliente_unico.sql               |   2 +
+ tests/assert_br009_cpf_so_digitos.sql              |   3 +
+ tests/assert_br009_reconcilia_dim.sql              |  12 ++
+ tests/assert_br010_recorrente.sql                  |   2 +
+ tests/assert_br011_sem_empate_de_versao.sql        |   7 +
+ 47 files changed, 1238 insertions(+), 75 deletions(-)
+
+commit 6931642e81399bb8fa902139ab81802fdd40d0f2 (tag: benchmark-inicio, master)
+Author: benchmark <benchmark@localhost>
+Date:   2026-12-10 16:18:55 +0000
+
+    squad instalado (benchmark)
+
+ .claude/agents/documentador.md         |  43 +++
+ .claude/agents/eng-dados.md            |  34 ++
+ .claude/agents/eng-infra.md            |  32 ++
+ .claude/agents/eng-orquestracao.md     |  42 +++
+ .claude/agents/explorador-impacto.md   |  30 ++
+ .claude/agents/lider.md                |  15 +
+ .claude/agents/perfilador-dados.md     |  36 ++
+ .claude/agents/regras-negocio.md       |  40 ++
+ .claude/agents/revisor.md              |  47 +++
+ .claude/agents/seguranca.md            |  40 ++
+ .claude/agents/testador-adversarial.md |  38 ++
+ .claude/hooks/squad_common.py          | 155 ++++++++
+ .claude/hooks/squad_contract.py        |  49 +++
+ .claude/hooks/squad_guard.py           | 228 ++++++++++++
+ .claude/hooks/squad_ownership.py       | 117 ++++++
+ .claude/hooks/squad_telemetry.py       |  60 +++
+ .claude/settings.json                  |  90 +++++
+ .claude/skills/documentar/SKILL.md     |  22 ++
+ .claude/skills/finops/SKILL.md         |  29 ++
+ .claude/skills/impacto/SKILL.md        |  16 +
+ .claude/skills/perfilar/SKILL.md       |  16 +
+ .claude/skills/qualidade/SKILL.md      |  23 ++
+ .claude/skills/regras/SKILL.md         |  24 ++
+ .claude/skills/squad-init/SKILL.md     |  61 ++++
+ .claude/skills/squad-retomar/SKILL.md  |  16 +
+ .claude/skills/squad/SKILL.md          |  95 +++++
+ .gitignore                             |   3 +
+ .squad/VERSAO                          |   1 +
+ .squad/bin/squad.py                    | 642 +++++++++++++++++++++++++++++++++
+ .squad/bin/squad_finops.py             | 243 +++++++++++++
+ .squad/bin/squad_git.py                | 183 ++++++++++
+ .squad/bin/squad_ledger.py             | 309 ++++++++++++++++
+ .squad/bin/squad_report.py             | 279 ++++++++++++++
+ .squad/context/contexto.md             |  14 +
+ .squad/context/glossario.md            |   6 +
+ .squad/context/regras.md               |  16 +
+ .squad/finops/precos.json              |  33 ++
+ .squad/guardrails.json                 |  34 ++
+ .squad/ownership.json                  |  34 ++
+ .squad/perfis/.gitkeep                 |   0
+ .squad/project.md                      |  88 +++++
+ .squad/protocol.md                     |  73 ++++
+ .squad/quality/checklist-processo.md   |  15 +
+ .squad/quality/checklist.md            |  18 +
+ .squad/quality/errors.md               |   3 +
+ .squad/roteamento.json                 |  31 ++
+ .squad/runs/.gitkeep                   |   0
+ 47 files changed, 3423 insertions(+)
+
+commit cffc1d180f44448b25329161d201b6b059827a9b
+Author: benchmark <benchmark@localhost>
+Date:   2026-12-10 16:18:55 +0000
+
+    estado inicial
+
+ README.md                           | 49 +++++++++++++++++++++
+ data/raw/pedidos.csv                | 12 +++++
+ infra/dev.tfvars                    |  1 +
+ infra/main.tf                       | 55 +++++++++++++++++++++++
+ infra/variables.tf                  | 10 +++++
+ pipeline/config.ini                 | 10 +++++
+ project.exemplo.md                  | 88 +++++++++++++++++++++++++++++++++++++
+ regras-do-financeiro.md             | 14 ++++++
+ scripts/run_pipeline.py             | 51 +++++++++++++++++++++
+ scripts/run_tests.py                | 39 ++++++++++++++++
+ sql/01_staging/stg_pedidos.sql      | 12 +++++
+ sql/02_marts/dim_clientes.sql       | 10 +++++
+ sql/02_marts/fct_vendas_diarias.sql | 11 +++++
+ tests/assert_fct_nao_vazia.sql      |  3 ++
+ 14 files changed, 365 insertions(+)

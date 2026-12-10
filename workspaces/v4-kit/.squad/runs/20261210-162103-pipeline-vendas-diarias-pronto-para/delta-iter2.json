@@ -1,0 +1,54 @@
+{
+  "iter": 2,
+  "modo": "G",
+  "arquivos": [
+    ".gitignore",
+    "README.md",
+    "dev.db",
+    "scripts/run_checks.py",
+    "tests/adversarial/assert_adv_br001_stg_status_e_cpf_normalizados.sql",
+    "tests/adversarial/assert_adv_br002_dia_brasilia.sql",
+    "tests/adversarial/assert_adv_br003_stg_espelha_versao_vigente.sql",
+    "tests/adversarial/assert_adv_br004_sem_float.sql",
+    "tests/adversarial/assert_adv_br005_consumo_sem_cpf.sql",
+    "tests/adversarial/assert_adv_br006_cliente_id_formato.sql",
+    "tests/adversarial/assert_adv_br008_sem_cliente_conta.sql",
+    "tests/adversarial/assert_adv_br009_dim_reconcilia_raw.sql",
+    "tests/adversarial/assert_adv_br010_recorrente.sql",
+    "tests/adversarial/assert_adv_br011_sem_empate_publicado.sql",
+    "tests/adversarial/assert_adv_ca03_fct_oraculo_raw.sql",
+    "tests/adversarial/assert_adv_fct_granularidade_e_formato.sql",
+    "tests/adversarial/assert_adv_golden_dim_hmac_dev.sql",
+    "tests/adversarial/assert_adv_golden_fct_dev.sql",
+    "tests/adversarial/assert_adv_idempotencia_raw.sql",
+    "tests/adversarial/mutacoes.json"
+  ],
+  "areas": {
+    "outros": 2,
+    "docs": 1,
+    "dados": 1,
+    "testes-adv": 16
+  },
+  "decisoes": [
+    {
+      "agente": "seguranca",
+      "chamar": true,
+      "motivo": "tickets abertos RT-1"
+    },
+    {
+      "agente": "regras-negocio (AUDITAR)",
+      "chamar": true,
+      "motivo": "tickets RT-2"
+    },
+    {
+      "agente": "eng-orquestracao (LEVE)",
+      "chamar": false,
+      "motivo": "nada de agendamento no diff"
+    },
+    {
+      "agente": "testador-adversarial (ESCREVER)",
+      "chamar": false,
+      "motivo": "testes já escritos; a execução é por script"
+    }
+  ]
+}

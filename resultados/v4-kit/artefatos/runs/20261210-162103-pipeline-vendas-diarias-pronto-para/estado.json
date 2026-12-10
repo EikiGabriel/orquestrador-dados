@@ -1,0 +1,227 @@
+{
+  "run": "20261210-162103-pipeline-vendas-diarias-pronto-para",
+  "criado_em": "2026-12-10T16:21:03+00:00",
+  "status": "concluido",
+  "passo": 8,
+  "iter": 3,
+  "modo": "G",
+  "git": {
+    "ativo": true,
+    "base": "6931642e81399bb8fa902139ab81802fdd40d0f2",
+    "branch": "squad/20261210-162103-pipeline-vendas-diarias-pronto-para",
+    "branch_origem": "master",
+    "commits": [
+      {
+        "iter": 1,
+        "rotulo": "build",
+        "sha": "e3e95853e42b37b6c9faa9dd6bd361d7a477db90"
+      },
+      {
+        "iter": 2,
+        "rotulo": "build",
+        "sha": "fc7db9280b8b33122f555518c64d69eb8126b6a2"
+      },
+      {
+        "iter": 3,
+        "rotulo": "build",
+        "sha": "e9fdab73256528a9b54ef88217ea0b538bd32fce"
+      },
+      {
+        "iter": 3,
+        "rotulo": "final",
+        "sha": "66c929e96e8557cb8363aed7a83a55692b2842e4"
+      }
+    ]
+  },
+  "modelos": [
+    {
+      "ts": "2026-12-10T16:21:09+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:21:09+00:00",
+      "agente": "perfilador-dados",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-10T16:21:09+00:00",
+      "agente": "explorador-impacto",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-10T16:25:39+00:00",
+      "agente": "eng-dados",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:25:39+00:00",
+      "agente": "eng-infra",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:30:17+00:00",
+      "agente": "seguranca",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:30:17+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:30:17+00:00",
+      "agente": "eng-orquestracao",
+      "dificuldade": "baixa",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-10T16:30:17+00:00",
+      "agente": "testador-adversarial",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:32:53+00:00",
+      "agente": "revisor",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:35:58+00:00",
+      "agente": "eng-dados",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T16:39:16+00:00",
+      "agente": "seguranca",
+      "dificuldade": "alta",
+      "retrabalho": true,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:39:16+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": true,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:41:23+00:00",
+      "agente": "revisor",
+      "dificuldade": "alta",
+      "retrabalho": true,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:44:01+00:00",
+      "agente": "eng-dados",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:44:01+00:00",
+      "agente": "eng-infra",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-10T16:44:01+00:00",
+      "agente": "testador-adversarial",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:44:03+00:00",
+      "agente": "eng-infra",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:49:53+00:00",
+      "agente": "revisor",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-10T16:51:47+00:00",
+      "agente": "documentador",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    }
+  ],
+  "historico": [
+    {
+      "ts": "2026-12-10T16:21:09+00:00",
+      "modo": "G",
+      "passo": 0
+    },
+    {
+      "ts": "2026-12-10T16:25:39+00:00",
+      "passo": 2,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T16:30:15+00:00",
+      "passo": 3,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T16:35:58+00:00",
+      "passo": 7,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T16:39:01+00:00",
+      "passo": 3,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T16:43:24+00:00",
+      "passo": 7,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T16:48:15+00:00",
+      "passo": 3,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T16:51:47+00:00",
+      "passo": 7,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T16:52:48+00:00",
+      "passo": 8,
+      "status": "concluido"
+    }
+  ],
+  "atualizado_em": "2026-12-10T16:52:48+00:00"
+}

@@ -1,0 +1,69 @@
+{
+  "iter": 1,
+  "modo": "G",
+  "arquivos": [
+    "README.md",
+    "dev.db",
+    "infra/.terraform.lock.hcl",
+    "infra/dev.tfvars",
+    "infra/main.tf",
+    "infra/variables.tf",
+    "pipeline/config.ini",
+    "scripts/run_pipeline.py",
+    "sql/00_normalizacao/pedidos_normalizados.sql",
+    "sql/01_staging/stg_pedidos.sql",
+    "sql/02_marts/dim_clientes.sql",
+    "sql/02_marts/fct_vendas_diarias.sql",
+    "tests/assert_br001_br008_fct_bate_com_oraculo.sql",
+    "tests/assert_br001_fct_so_pagos.sql",
+    "tests/assert_br001_status_normalizado.sql",
+    "tests/assert_br002_dia_brasilia.sql",
+    "tests/assert_br003_nenhum_pedido_perdido.sql",
+    "tests/assert_br003_pedido_unico.sql",
+    "tests/assert_br003_versao_vigente.sql",
+    "tests/assert_br004_sem_float.sql",
+    "tests/assert_br004_soma_bate.sql",
+    "tests/assert_br004_valores_inteiros.sql",
+    "tests/assert_br005_cliente_id_nao_e_cpf.sql",
+    "tests/assert_br005_sem_cpf_no_consumo.sql",
+    "tests/assert_br006_cliente_id_formato.sql",
+    "tests/assert_br007_valor_sem_ajuste.sql",
+    "tests/assert_br008_pagos_sem_cliente_contam.sql",
+    "tests/assert_br009_cliente_com_pedido_pago.sql",
+    "tests/assert_br009_cliente_unico.sql",
+    "tests/assert_br009_cpf_so_digitos.sql",
+    "tests/assert_br009_reconcilia_dim.sql",
+    "tests/assert_br010_recorrente.sql",
+    "tests/assert_br011_sem_empate_de_versao.sql"
+  ],
+  "areas": {
+    "docs": 1,
+    "outros": 1,
+    "infra": 4,
+    "config": 1,
+    "dados": 5,
+    "testes": 21
+  },
+  "decisoes": [
+    {
+      "agente": "seguranca",
+      "chamar": true,
+      "motivo": "modo G, iteração 1"
+    },
+    {
+      "agente": "regras-negocio (AUDITAR)",
+      "chamar": true,
+      "motivo": "modo G e dados alterados"
+    },
+    {
+      "agente": "eng-orquestracao (LEVE)",
+      "chamar": true,
+      "motivo": "revisão de operabilidade única (G ou tarefa de agendamento)"
+    },
+    {
+      "agente": "testador-adversarial (ESCREVER)",
+      "chamar": true,
+      "motivo": "iteração 1"
+    }
+  ]
+}

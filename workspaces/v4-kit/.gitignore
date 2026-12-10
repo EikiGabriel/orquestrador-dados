@@ -1,0 +1,9 @@
+# Data Squad
+__pycache__/
+*.pyc
+
+# Artefatos locais com dado pessoal ou segredo (BR-005)
+*.db
+.env
+*.tfstate*
+.terraform/

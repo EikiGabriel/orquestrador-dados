@@ -1,0 +1,31 @@
+{
+  "_comentario": "Roteamento de modelos por dificuldade (lido por .squad/bin/squad.py modelo). O líder classifica cada item do plano como baixa, media ou alta (critérios em .squad/protocol.md §3) e passa o modelo que o script devolver no parâmetro `model` da chamada do agente. Ordem de custo: haiku < sonnet < opus. 'padrao' = o modelo padrão do agente. 'teto' limita para baixo (nunca acima disso); 'piso' limita para cima (nunca abaixo disso). No retrabalho de um ticket ALTA/CRÍTICA, o agente sobe um nível em relação ao modelo que usou na iteração anterior.",
+  "ordem": ["haiku", "sonnet", "opus"],
+  "padrao": {
+    "eng-dados": "opus",
+    "revisor": "opus",
+    "seguranca": "opus",
+    "testador-adversarial": "opus",
+    "regras-negocio": "sonnet",
+    "eng-infra": "sonnet",
+    "eng-orquestracao": "sonnet",
+    "perfilador-dados": "sonnet",
+    "explorador-impacto": "sonnet",
+    "documentador": "sonnet"
+  },
+  "por_dificuldade": {
+    "baixa": "sonnet",
+    "media": "padrao",
+    "alta": "opus"
+  },
+  "piso": {
+    "revisor": "sonnet",
+    "seguranca": "sonnet"
+  },
+  "teto": {
+    "documentador": "sonnet",
+    "perfilador-dados": "sonnet",
+    "explorador-impacto": "sonnet"
+  },
+  "retrabalho_sobe_um_nivel": true
+}

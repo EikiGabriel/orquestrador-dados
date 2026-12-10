@@ -1,0 +1,1796 @@
+diff --git a/.gitignore b/.gitignore
+index 1b1da08..053e9ea 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,3 +1,9 @@
+ # Data Squad
+ __pycache__/
+ *.pyc
++
++# Artefatos locais com dado pessoal ou segredo (BR-005)
++*.db
++.env
++*.tfstate*
++.terraform/
+diff --git a/README.md b/README.md
+index 9a91523..e3477e1 100644
+--- a/README.md
++++ b/README.md
+@@ -47,3 +47,50 @@ Comandos avulsos para experimentar os especialistas fora do ciclo:
+ 
+ ## Verificando o resultado
+ O gabarito dos problemas plantados está em `examples/GABARITO-demo.md`, **fora** desta pasta, para os agentes não lerem. Compare com o relatório final do squad.
++
++## Operação do pipeline
++
++Requer Python 3 (sem dependências externas).
++
++```bash
++export SALT_CLIENTE_ID=salt-de-dev        # obrigatório; valor só de dev
++rm -f dev.db && python3 scripts/run_pipeline.py
++python3 scripts/run_tests.py              # cada tests/**/*.sql deve retornar 0 linhas
++python3 scripts/run_checks.py             # CA-18/20/24-26/39-43, salt fora de dev, concorrência e config ausente, em cópia temporária; exit 0 = tudo ok
++DATA_INICIO=2026-11-02 python3 scripts/run_pipeline.py   # resumo a partir da data (YYYY-MM-DD)
++```
++
++Variáveis de ambiente:
++| Variável | Obrigatória | Uso |
++|---|---|---|
++| `SALT_CLIENTE_ID` | sim | chave do HMAC que gera `dim_clientes.cliente_id`. Em dev: `salt-de-dev`. Em produção vem do secret manager e nunca é versionada; trocar o valor muda todos os `cliente_id`. |
++| `env` | não (padrão `dev`) | qualquer valor diferente de `dev` exige `SALT_CLIENTE_ID` com 32+ bytes (o salt de dev é recusado, exit 2). |
++| `DATA_INICIO` | não (padrão `2000-01-01`) | filtro do resumo impresso; formato `YYYY-MM-DD`, outro formato encerra com erro. |
++| `WAREHOUSE_USUARIO`, `WAREHOUSE_SENHA` | só para o warehouse real | credenciais vêm do ambiente/secret manager, nunca de `pipeline/config.ini`. |
++
++Camadas (SQLite, tudo em uma transação; em falha nada é publicado):
++- `raw_pedidos`: cópia do CSV, recriada a cada execução (rodar 2x dá o mesmo resultado). Contém CPF: uso restrito.
++- `sql/00_normalizacao`: view temporária com status `TRIM+UPPER`, CPF só dígitos, valor em centavos, sem cópias idênticas.
++- `stg_pedidos`: 1 linha por pedido (versão de maior `atualizado_em_utc`); `dia_venda` = data de criação em UTC-3 fixo. Contém CPF (`cliente_cpf_digitos`): uso restrito.
++- `fct_vendas_diarias` (BI): `dia`, `qtd_pedidos`, `valor_total_centavos`; só pedidos `PAGO`, inclusive sem cliente.
++- `dim_clientes` (CRM): `cliente_id` (HMAC-SHA256 hex de 64 caracteres do CPF só com dígitos), `qtd_pedidos`, `valor_total_centavos`, `recorrente`. Sem CPF.
++
++Execução: tudo roda em uma transação `BEGIN IMMEDIATE`; o resumo é impresso antes do `COMMIT` (se a impressão falhar, nada é publicado). Uma segunda execução simultânea no mesmo banco falha na hora, sem mexer nos dados. Não há backfill parcial nem janela de datas: o CSV inteiro é recarregado a cada execução e `DATA_INICIO` só filtra o resumo impresso.
++
++Códigos de saída de `scripts/run_pipeline.py` (mensagem em uma linha `ERRO: ...` ou `ERRO SQL: ...` no stderr, sem traceback; em toda falha o banco fica como estava):
++| exit | significado | ação esperada |
++|---|---|---|
++| 0 | marts publicados | nenhuma |
++| 2 | dado de entrada ou ambiente inválido (lista abaixo, config ausente, CSV ilegível) | corrigir a fonte ou o ambiente citado na mensagem e rodar de novo; não editar os marts à mão |
++| 1 | erro SQL, outra execução em andamento ou erro inesperado | se "em andamento", aguardar a outra execução e rodar de novo; senão, abrir chamado para o time de dados com a mensagem |
++
++Falhas intencionais (exit 2, banco fica como estava):
++- `SALT_CLIENTE_ID` ausente ou vazio (BR-012), ou com menos de 32 bytes quando `env` não é `dev`.
++- Mesmo `pedido_id` e `atualizado_em_utc` com conteúdo diferente: empate de versão (BR-011). Cópias idênticas e diferenças só de caixa/espaço no status não são empate.
++- `valor` fora do formato `^\d+\.\d{2}$`, `pedido_id` não numérico ou timestamp inválido.
++- **PREMISSA** (BR-003/BR-011): cópias são comparadas pelo texto do timestamp. O mesmo instante em formatos diferentes (`2026-11-01T13:05:00Z` e `2026-11-01T13:05:00.000Z`) na mesma versão de um pedido é tratado como empate e o pipeline para (falha segura). Se o ERP passar a variar o formato, normalizar o timestamp antes de mudar esta regra.
++
++Mudanças de contrato para os consumidores (avisar antes de publicar):
++- BI: `valor_total` (REAL, reais) virou `valor_total_centavos` (INTEGER, centavos). `dia` passa a ser o dia de criação em Brasília (UTC-3): vendas entre 00:00 e 02:59 UTC vão para o dia anterior. Só `PAGO` conta (antes entravam PENDENTE e ESTORNADO).
++- CRM: `cliente_cpf` saiu; a chave agora é `cliente_id` (sem conversão possível para CPF sem o salt). Métricas só de pedidos pagos.
++- `recorrente` = 2 ou mais pedidos pagos, sem janela de tempo: **PREMISSA** (BR-010) aguardando confirmação da Controladoria.
+diff --git a/docs/squad/CHANGELOG.md b/docs/squad/CHANGELOG.md
+new file mode 100644
+index 0000000..4de753e
+--- /dev/null
++++ b/docs/squad/CHANGELOG.md
+@@ -0,0 +1,21 @@
++# Changelog
++
++## 2026-12-10 - run 20261210-162103-pipeline-vendas-diarias-pronto-para (modo G, aprovado na iter 3)
++Entregue: staging com versão vigente e dedup; marts em centavos; `cliente_id` HMAC; fail-fast; 37 testes SQL, 15 adversariais, 15 checks; infra endurecida (ver infra/gcp.md).
++
++QUEBRAS DE CONTRATO
++- BI (`fct_vendas_diarias`): `valor_total` (REAL) -> `valor_total_centavos` (INTEGER); `dia` em UTC-3; só PAGO.
++- CRM (`dim_clientes`): `cliente_cpf` removida; chave `cliente_id` (HMAC); métricas só de pagos.
++- Infra: novos `vendas_restrito` e bucket de logs; ACL do dataset `vendas` autoritativo.
++
++AÇÕES HUMANAS (bloqueiam produção, não o código)
++- H-1 rotacionar a credencial do warehouse (vazou no histórico git) (SEC-08).
++- H-2 squash, reflog expire e gc até o `dev.db` sumir do histórico (SEC-07).
++- H-3 purgar `pipeline/config.ini` antigo de master.
++- Avisar BI e CRM da quebra de contrato antes de publicar.
++- Criar bucket de state (IAM só para a SA do terraform) e `init -migrate-state`; definir `leitores_dataset`, `leitores_auditoria`, `sa_terraform_email`; rodar plan/apply; confirmar retenção de logs 365d (PREMISSA).
++- Validar `env=prod` com salt de dev dá exit 2.
++- Controladoria: frete (BR-007) e recorrente (BR-010) PENDENTES.
++
++Backlog aberto: RT-17 (fail-closed do salt), RT-18 (audit_config), RT-19, RT-20, RT-21, RT-22, RT-16.
++NÃO VERIFICADO: terraform plan, gitleaks, sqlfluff.
+diff --git a/docs/squad/README.md b/docs/squad/README.md
+new file mode 100644
+index 0000000..ad637ff
+--- /dev/null
++++ b/docs/squad/README.md
+@@ -0,0 +1,6 @@
++# Documentação do squad: pipeline de vendas diárias
++- Modelos: [stg_pedidos](modelos/stg_pedidos.md), [fct_vendas_diarias](modelos/fct_vendas_diarias.md), [dim_clientes](modelos/dim_clientes.md)
++- Infra: [GCP](infra/gcp.md)
++- Runbook: [pipeline](runbooks/pipeline-vendas-diarias.md)
++- Decisões: [ADR-001](decisoes/ADR-001-cpf-para-cliente-id-hmac.md), [ADR-002](decisoes/ADR-002-valor-em-centavos-inteiros.md), [ADR-003](decisoes/ADR-003-fail-fast-em-dado-de-entrada.md), [ADR-004](decisoes/ADR-004-retencao-raw-30d-versoes-nao-correntes.md)
++- [CHANGELOG](CHANGELOG.md)
+diff --git a/docs/squad/decisoes/ADR-001-cpf-para-cliente-id-hmac.md b/docs/squad/decisoes/ADR-001-cpf-para-cliente-id-hmac.md
+new file mode 100644
+index 0000000..e4d9dbf
+--- /dev/null
++++ b/docs/squad/decisoes/ADR-001-cpf-para-cliente-id-hmac.md
+@@ -0,0 +1,6 @@
++# ADR-001: CPF substituído por cliente_id (HMAC-SHA256)
++- Status: aceita (regras BR-005, BR-006, BR-012; 06-decisoes-humano.md item 3).
++- Contexto: camadas de consumo não podem conter CPF (LGPD), mas o CRM precisa reconhecer o mesmo cliente.
++- Decisão: `cliente_id` = HMAC-SHA256(SALT_CLIENTE_ID, CPF só dígitos), hex minúsculo de 64 chars, calculado em Python. Troca no lugar em dim_clientes (sem v2 nem view com CPF). Sem salt o pipeline falha; sem salt padrão embutido.
++- Consequências: QUEBRA de contrato do CRM (coluna `cliente_cpf` removida). Rotação do salt muda todos os ids. CPF permanece só em stg/raw restritos.
++- Ação humana: avisar o CRM antes de publicar; guardar o salt de produção no secret manager.
+diff --git a/docs/squad/decisoes/ADR-002-valor-em-centavos-inteiros.md b/docs/squad/decisoes/ADR-002-valor-em-centavos-inteiros.md
+new file mode 100644
+index 0000000..a83675c
+--- /dev/null
++++ b/docs/squad/decisoes/ADR-002-valor-em-centavos-inteiros.md
+@@ -0,0 +1,5 @@
++# ADR-002: valor monetário em centavos inteiros
++- Status: aceita (BR-004; PREMISSAS P-2 e P-4 do brief).
++- Contexto: float gera erro de soma; o total do dia deve bater ao centavo.
++- Decisão: `valor` do ERP (exatamente 2 casas) é convertido para INTEGER em centavos sem passar por float. Marts expõem `valor_total_centavos`. Valor fora do padrão falha, não é arredondado.
++- Consequências: QUEBRA de contrato do BI (`valor_total` REAL em reais virou `valor_total_centavos`); o BI divide por 100. Frete (BR-007) segue PENDENTE com a Controladoria.
+diff --git a/docs/squad/decisoes/ADR-003-fail-fast-em-dado-de-entrada.md b/docs/squad/decisoes/ADR-003-fail-fast-em-dado-de-entrada.md
+new file mode 100644
+index 0000000..2b2e7e5
+--- /dev/null
++++ b/docs/squad/decisoes/ADR-003-fail-fast-em-dado-de-entrada.md
+@@ -0,0 +1,5 @@
++# ADR-003: fail-fast em dado de entrada inválido
++- Status: aceita (BR-011, BR-012; 06-decisoes-humano.md item 2).
++- Contexto: escolher versão ou corrigir valor em silêncio produz receita errada.
++- Decisão: validar antes de publicar; falha encerra com exit 2, mensagem `ERRO:` e transação revertida (marts anteriores intactos). Casos: empate de versão, valor/ID/timestamp inválidos, salt ausente ou fraco fora de dev.
++- Consequências: o pipeline pode parar por dado ruim do ERP; a correção é na fonte. Risco aceito: falso positivo por formato de timestamp diferente (falha segura). Limitação SEC-10 (salt curto aceito sem `env`) em RT-17.
+diff --git a/docs/squad/decisoes/ADR-004-retencao-raw-30d-versoes-nao-correntes.md b/docs/squad/decisoes/ADR-004-retencao-raw-30d-versoes-nao-correntes.md
+new file mode 100644
+index 0000000..5120e97
+--- /dev/null
++++ b/docs/squad/decisoes/ADR-004-retencao-raw-30d-versoes-nao-correntes.md
+@@ -0,0 +1,5 @@
++# ADR-004: retenção do raw, 30 dias só para versões não correntes
++- Status: aceita (RT-7 / REV-02; 06-decisoes-humano.md item 4).
++- Contexto: a regra original apagava objetos vigentes após 90 dias, o que destrói a fonte do reprocessamento.
++- Decisão: bucket raw com versionamento; expira apenas versões NÃO correntes (ARCHIVED) após 30 dias (`raw_dias_versao_antiga`). Nenhuma regra apaga objeto vigente (verificado: 0 ocorrências de `with_state = "LIVE"`).
++- Consequências: custo de armazenamento cresce com o raw vigente; revisar se houver exigência de retenção máxima. Retenção dos logs (365d) é PREMISSA separada.
+diff --git a/docs/squad/infra/gcp.md b/docs/squad/infra/gcp.md
+new file mode 100644
+index 0000000..21c1a55
+--- /dev/null
++++ b/docs/squad/infra/gcp.md
+@@ -0,0 +1,29 @@
++# Infraestrutura GCP (infra/main.tf, variables.tf)
++
++Fonte: 03-infra-iter3.md e 05-revisao-iter3.md. `terraform plan/apply` NÃO foi executado (exige credencial): tudo abaixo vem de validate e checkov, não de plan.
++
++## Recursos
++- Bucket raw: uniform access, public access prevention enforced, versionamento, `force_destroy=false`, labels owner/env/dominio, CMEK opcional (`kms_key_name`), logging para o bucket de logs. Retenção: só versões NÃO correntes expiram em 30d (`raw_dias_versao_antiga`); nenhuma regra apaga objeto vigente (ADR-004).
++- Dataset `vendas` (consumo): `access` explícito e autoritativo: WRITER = SA do pipeline, READER = `leitores_dataset`, OWNER opcional = `sa_terraform_email`. Sem projectOwners/Writers/Readers.
++- Dataset `vendas_restrito` (novo; raw/stg com CPF): só a SA do pipeline.
++- SA do pipeline: papéis mínimos (sem roles/owner), sem chave exportada.
++- Bucket `${project}-vendas-logs` (novo): uniform, PAP, versionamento, prevent_destroy; escrita só por `group:cloud-storage-analytics@google.com`, leitura só por `leitores_auditoria`; retenção `logs_dias_retencao`=365 (PREMISSA).
++- `google_project_iam_audit_config` storage e bigquery (DATA_READ): CRIAR; custo de Cloud Logging. Atenção: é autoritativo por serviço no projeto inteiro (REV-05).
++- State: `backend "gcs" {}` parcial (main.tf:7); bucket e prefix via `-backend-config`.
++
++## Variáveis novas/relevantes
++`leitores_dataset`, `leitores_auditoria` (default []), `sa_terraform_email` (default null), `logs_dias_retencao`, `raw_dias_versao_antiga`. `dev.tfvars` inalterado.
++
++## Mudança de contrato de nomes (informativo)
++`vendas_restrito` e `${project}-vendas-logs` não estavam no Contrato original.
++
++## Impacto esperado do plan (inferido, NÃO VERIFICADO)
++Alterar in-place: bucket raw, dataset vendas (ACL passa a remover projectOwners/Writers/Readers e o OWNER criador). Destruir no state: `vendas_escrita_pipeline`, `vendas_leitura[*]` (substituídos por `access`). Criar: `vendas_restrito`, bucket de logs, `logs_escrita_gcs`, 2 audit_config.
++
++## Gates (rodados em dev)
++infra.format ok; infra.validate ok; checkov 21 passed, 0 failed, 1 skipped (CKV_GCP_62 no bucket de logs, justificado inline). infra.plan, gitleaks e sqlfluff: NÃO VERIFICADO.
++
++## Riscos abertos
++- REV-05 (MÉDIA): o apply pode sobrescrever audit config existente (DATA_WRITE, exempted_members) do projeto. Backlog RT-18.
++- REV-06 (BAIXA): possível diff perpétuo no ACL se a API acrescentar OWNER implícito com `sa_terraform_email=null`. Backlog RT-22.
++- RT-19 (BAIXA): usar `retention_policy` no bucket de logs.
+diff --git a/docs/squad/modelos/dim_clientes.md b/docs/squad/modelos/dim_clientes.md
+new file mode 100644
+index 0000000..e308375
+--- /dev/null
++++ b/docs/squad/modelos/dim_clientes.md
+@@ -0,0 +1,18 @@
++# dim_clientes
++
++- Propósito: clientes identificados com métricas de compra, para o CRM.
++- Granularidade: 1 linha por `cliente_id`; só clientes com pelo menos 1 pedido PAGO vigente (PREMISSA P-1); pedido sem CPF não aparece aqui (mas conta em fct_vendas_diarias).
++- Dono: eng-dados. Consumidor: CRM. Frescor: recarga completa a cada execução manual.
++- Upstream: stg_pedidos + `SALT_CLIENTE_ID`. Downstream: CRM.
++
++| Coluna | Tipo | Significado | Regra |
++|---|---|---|---|
++| cliente_id | TEXT | HMAC-SHA256(chave=SALT_CLIENTE_ID, msg=CPF só dígitos), hex minúsculo, 64 chars | BR-005, BR-006, ADR-001 |
++| qtd_pedidos | INTEGER | pedidos PAGO vigentes | BR-009 |
++| valor_total_centavos | INTEGER | soma em centavos dos pedidos PAGO | BR-004 |
++| recorrente | INTEGER 0/1 | 1 se qtd_pedidos >= 2, sem janela de tempo (PREMISSA, aguarda Controladoria) | BR-010 |
++
++Chave: `cliente_id`. Sem CPF. Trocar o salt muda todos os `cliente_id`.
++Testes: `assert_br005_cliente_id_nao_e_cpf`, `assert_br005_sem_cpf_no_consumo`, `assert_br006_cliente_id_formato`, `assert_br009_*`, `assert_br010_recorrente`; `scripts/run_checks.py` cobre BR-012 (salt).
++
++QUEBRA DE CONTRATO (CRM): `cliente_cpf` foi removida; a chave agora é `cliente_id`, sem conversão para CPF sem o salt. Métricas só de pedidos pagos. Troca no lugar, sem `dim_clientes_v2` nem view com CPF. Aviso ao CRM é ação humana.
+diff --git a/docs/squad/modelos/fct_vendas_diarias.md b/docs/squad/modelos/fct_vendas_diarias.md
+new file mode 100644
+index 0000000..f865d2e
+--- /dev/null
++++ b/docs/squad/modelos/fct_vendas_diarias.md
+@@ -0,0 +1,16 @@
++# fct_vendas_diarias
++
++- Propósito: vendas por dia para o BI.
++- Granularidade: 1 linha por `dia` (dia de criação em Brasília).
++- Dono: eng-dados. Consumidor: BI. Frescor: recarga completa a cada execução manual.
++- Upstream: stg_pedidos (só status PAGO, inclusive pedido sem cliente, BR-008). Downstream: BI.
++
++| Coluna | Tipo | Significado | Regra |
++|---|---|---|---|
++| dia | TEXT | `dia_venda` (YYYY-MM-DD, UTC-3) | BR-002 |
++| qtd_pedidos | INTEGER | pedidos PAGO do dia (versão vigente) | BR-001, BR-003 |
++| valor_total_centavos | INTEGER | soma exata dos valores em centavos; frete não descontado (BR-007 PENDENTE) | BR-004, BR-007 |
++
++Chave: `dia`. Sem CPF (BR-005). Testes: `assert_br001_*`, `assert_br001_br008_fct_bate_com_oraculo`, `assert_br002_dia_brasilia`, `assert_br004_*`, `assert_br005_sem_cpf_no_consumo`, `assert_br007_valor_sem_ajuste`, `assert_br008_pagos_sem_cliente_contam`, `assert_fct_nao_vazia`.
++
++QUEBRA DE CONTRATO (BI): `valor_total` (REAL, reais) virou `valor_total_centavos` (INTEGER, centavos); `dia` agora é o dia em UTC-3 (vendas de 00:00 a 02:59 UTC vão para o dia anterior); só PAGO conta (antes entravam PENDENTE e ESTORNADO). Aviso ao BI é ação humana.
+diff --git a/docs/squad/modelos/stg_pedidos.md b/docs/squad/modelos/stg_pedidos.md
+new file mode 100644
+index 0000000..dc3b625
+--- /dev/null
++++ b/docs/squad/modelos/stg_pedidos.md
+@@ -0,0 +1,21 @@
++# stg_pedidos
++
++- Propósito: pedidos do ERP limpos e deduplicados; base de fct_vendas_diarias e dim_clientes.
++- Granularidade: 1 linha por `pedido_id` (versão de maior `atualizado_em_utc`, BR-003).
++- Acesso: RESTRITO. Contém CPF só dígitos (`cliente_cpf_digitos`); nunca expor a BI/CRM (BR-005).
++- Dono: eng-dados. Frescor: recarregada por inteiro a cada execução manual (sem orquestrador).
++- Upstream: `raw_pedidos` (recriada a cada execução com DROP+CREATE, 6 colunas TEXT do CSV `data/raw/pedidos.csv`) via view temporária `sql/00_normalizacao`. Downstream: fct_vendas_diarias, dim_clientes.
++
++| Coluna | Tipo | Significado | Regra |
++|---|---|---|---|
++| pedido_id | INTEGER | id do pedido no ERP | BR-003 |
++| cliente_cpf_digitos | TEXT NULL | CPF só com dígitos; vazio vira NULL; sem checar dígito verificador | BR-009 |
++| status | TEXT | TRIM + UPPER | BR-001 |
++| valor_centavos | INTEGER | valor em centavos, sem float | BR-004, ADR-002 |
++| criado_em_utc | TEXT | criação, ISO-8601 UTC | |
++| atualizado_em_utc | TEXT | versão; maior vence | BR-003 |
++| dia_venda | TEXT | `DATE(criado_em_utc,'-3 hours')` (Brasília, UTC-3 fixo) | BR-002 |
++
++Chave: `pedido_id`. Testes: `tests/assert_br001_status_normalizado`, `assert_br003_*`, `assert_br004_*`, `assert_br009_cpf_so_digitos`, `assert_br011_sem_empate_de_versao`.
++Falha antes de publicar (exit 2): valor fora de `^\d+\.\d{2}$`, `pedido_id` não numérico, timestamp inválido, empate de versão com conteúdo diferente (BR-011). Ver ADR-003.
++PREMISSA (BR-003/BR-011): versões comparadas pelo texto do timestamp; formatos diferentes do mesmo instante contam como empate (falha segura).
+diff --git a/docs/squad/runbooks/pipeline-vendas-diarias.md b/docs/squad/runbooks/pipeline-vendas-diarias.md
+new file mode 100644
+index 0000000..954043e
+--- /dev/null
++++ b/docs/squad/runbooks/pipeline-vendas-diarias.md
+@@ -0,0 +1,39 @@
++# Runbook: pipeline de vendas diárias
++
++Execução manual (sem orquestrador, sem CI). Comandos de produção são AÇÃO HUMANA; agentes só rodam em dev (`dev.db`).
++
++## Rodar em dev
++```bash
++export SALT_CLIENTE_ID=salt-de-dev
++rm -f dev.db && python3 scripts/run_pipeline.py
++python3 scripts/run_tests.py        # 37 testes; cada SQL deve devolver 0 linhas
++python3 scripts/run_checks.py       # 15 checks em cópia temporária; exit 0 = ok
++```
++
++## Reprocessar uma data
++Não há backfill parcial nem janela: o CSV inteiro é recarregado a cada execução (raw recriada, idempotente). `DATA_INICIO=YYYY-MM-DD` só filtra o resumo impresso. Para "reprocessar" um dia, corrija o CSV e rode de novo. Tudo roda em uma transação `BEGIN IMMEDIATE`; em falha nada é publicado.
++
++## Variáveis
++| Variável | Obrigatória | Uso |
++|---|---|---|
++| SALT_CLIENTE_ID | sim | chave do HMAC de `cliente_id`. Dev: `salt-de-dev`. Produção: secret manager, nunca versionada. Trocar muda todos os `cliente_id` (CRM precisa ser avisado). |
++| env | não (padrão dev) | diferente de `dev` exige salt com 32+ bytes; o salt de dev é recusado (exit 2). |
++| DATA_INICIO | não | formato YYYY-MM-DD. |
++| WAREHOUSE_USUARIO, WAREHOUSE_SENHA | só warehouse real | vêm do ambiente/secret manager; nunca de `pipeline/config.ini`. |
++
++## Códigos de saída (`ERRO: ...` ou `ERRO SQL: ...` em uma linha no stderr)
++| exit | significado | ação |
++|---|---|---|
++| 0 | marts publicados | nenhuma |
++| 2 | dado de entrada ou ambiente inválido | corrigir fonte/ambiente citado; não editar marts à mão |
++| 1 | erro SQL, execução simultânea ou inesperado | se "em andamento", aguardar; senão chamar eng-dados com a mensagem |
++
++## Falhas intencionais (exit 2)
++- SALT_CLIENTE_ID ausente/vazio (BR-012), ou curto (<32 bytes) com `env` diferente de dev.
++- Empate de versão: mesmo `pedido_id` e `atualizado_em_utc` com conteúdo diferente (BR-011). Cópias idênticas não são empate.
++- `valor` fora de `^\d+\.\d{2}$`, `pedido_id` não numérico, timestamp inválido.
++- Mesmo instante em formatos de timestamp diferentes conta como empate (PREMISSA; normalizar no ERP antes de mudar).
++Não contornar: corrigir a origem (ver ADR-003).
++
++## Limitação conhecida (SEC-10, backlog RT-17)
++Sem a variável `env` definida, um salt curto é aceito (fail-open, exit 0). Em produção, defina sempre `env` com valor diferente de `dev`. Validação `env=prod SALT_CLIENTE_ID=<salt de dev>` deve dar exit 2 (ação humana).
+diff --git a/infra/.terraform.lock.hcl b/infra/.terraform.lock.hcl
+new file mode 100644
+index 0000000..c8b0e4e
+--- /dev/null
++++ b/infra/.terraform.lock.hcl
+@@ -0,0 +1,10 @@
++# This file is maintained automatically by "terraform init".
++# Manual edits may be lost in future updates.
++
++provider "registry.terraform.io/hashicorp/google" {
++  version     = "6.12.0"
++  constraints = "~> 6.0"
++  hashes = [
++    "h1:rvZHMkoxkHrBYQXb/waoZiD2oo3FS1AF8HoWHlb6SN8=",
++  ]
++}
+diff --git a/infra/dev.tfvars b/infra/dev.tfvars
+index 2a53dd1..cc09606 100644
+--- a/infra/dev.tfvars
++++ b/infra/dev.tfvars
+@@ -1 +1,3 @@
+ project_id = "acme-dados-dev"
++owner      = "time-dados"
++env        = "dev"
+diff --git a/infra/main.tf b/infra/main.tf
+index 7abca24..b7e8258 100644
+--- a/infra/main.tf
++++ b/infra/main.tf
+@@ -1,5 +1,10 @@
+ terraform {
+   required_version = ">= 1.5"
++
++  # State remoto (RT-6). Configuração parcial: bucket e prefix vêm de -backend-config
++  # (ex.: terraform init -backend-config="bucket=<state>" -backend-config="prefix=vendas/dev").
++  # O bucket de state e seu IAM (só a SA do terraform) são ação humana.
++  backend "gcs" {}
+   required_providers {
+     google = {
+       source  = "hashicorp/google"
+@@ -13,25 +18,159 @@ provider "google" {
+   region  = var.region
+ }
+ 
+-# Bucket onde o ERP deposita os CSVs de pedidos
++locals {
++  labels = {
++    owner   = var.owner
++    env     = var.env
++    dominio = var.dominio
++  }
++}
++
++# Bucket onde o ERP deposita os CSVs de pedidos (contém CPF: camada restrita, BR-005).
++# Acesso: leitura só pela SA do pipeline; escrita só pelos principais de var.escritores_raw.
+ resource "google_storage_bucket" "raw" {
+   name                        = "${var.project_id}-vendas-raw"
+   location                    = var.region
+-  force_destroy               = true
+-  uniform_bucket_level_access = false
++  force_destroy               = false
++  uniform_bucket_level_access = true
++  public_access_prevention    = "enforced"
++  labels                      = local.labels
++
++  versioning {
++    enabled = true
++  }
++
++  # Versões NÃO correntes expiram após N dias (custo e minimização de dado pessoal).
++  lifecycle_rule {
++    condition {
++      days_since_noncurrent_time = var.raw_dias_versao_antiga
++      with_state                 = "ARCHIVED"
++    }
++    action {
++      type = "Delete"
++    }
++  }
++
++  # Nenhuma regra apaga objeto LIVE (decisão do humano, RT-7): só versões não correntes expiram.
++
++  # Access logs do bucket raw vão para o bucket de logs dedicado (RT-5).
++  logging {
++    log_bucket        = google_storage_bucket.logs.name
++    log_object_prefix = "raw"
++  }
++
++  # Criptografia: Google-managed por padrão; CMEK se var.kms_key_name for informado.
++  dynamic "encryption" {
++    for_each = var.kms_key_name == null ? [] : [var.kms_key_name]
++    content {
++      default_kms_key_name = encryption.value
++    }
++  }
++
++  lifecycle {
++    prevent_destroy = true
++  }
+ }
+ 
+-# Facilita o acesso do time de BI aos arquivos
+-resource "google_storage_bucket_iam_member" "raw_leitura" {
++# Leitura do bruto: apenas a SA do pipeline.
++resource "google_storage_bucket_iam_member" "raw_leitura_pipeline" {
+   bucket = google_storage_bucket.raw.name
+   role   = "roles/storage.objectViewer"
+-  member = "allUsers"
++  member = "serviceAccount:${google_service_account.pipeline.email}"
++}
++
++# Escrita do bruto: só criar objetos (sem ler/apagar), principais definidos por humano.
++resource "google_storage_bucket_iam_member" "raw_escrita" {
++  for_each = toset(var.escritores_raw)
++  bucket   = google_storage_bucket.raw.name
++  role     = "roles/storage.objectCreator"
++  member   = each.value
+ }
+ 
++# Membros "tipo:email" de var.leitores_dataset separados para o bloco access do BigQuery.
++locals {
++  leitores_dataset = [
++    for m in var.leitores_dataset : {
++      tipo  = split(":", m)[0]
++      email = join(":", slice(split(":", m), 1, length(split(":", m))))
++    }
++  ]
++}
++
++# Dataset de consumo (fct/dim, sem CPF). ACL explícita e autoritativa (RT-4):
++# sem projectReaders/Writers/Owners; escreve só a SA do pipeline; lê só var.leitores_dataset.
+ resource "google_bigquery_dataset" "vendas" {
+   dataset_id                 = "vendas"
+   location                   = var.region
+-  delete_contents_on_destroy = true
++  delete_contents_on_destroy = false
++  labels                     = local.labels
++
++  # Administração do dataset: SA do terraform (opcional; sem ela, só o IAM do projeto administra).
++  dynamic "access" {
++    for_each = var.sa_terraform_email == null ? [] : [var.sa_terraform_email]
++    content {
++      role          = "OWNER"
++      user_by_email = access.value
++    }
++  }
++
++  access {
++    role          = "WRITER"
++    user_by_email = google_service_account.pipeline.email
++  }
++
++  dynamic "access" {
++    for_each = local.leitores_dataset
++    content {
++      role           = "READER"
++      user_by_email  = access.value.tipo == "group" ? null : access.value.email
++      group_by_email = access.value.tipo == "group" ? access.value.email : null
++    }
++  }
++
++  dynamic "default_encryption_configuration" {
++    for_each = var.kms_key_name == null ? [] : [var.kms_key_name]
++    content {
++      kms_key_name = default_encryption_configuration.value
++    }
++  }
++
++  lifecycle {
++    prevent_destroy = true
++  }
++}
++
++# Dataset restrito para raw/stg (contém CPF, BR-005). Só a SA do pipeline lê e escreve;
++# nenhum leitor de consumo. ACL explícita e autoritativa (RT-4).
++resource "google_bigquery_dataset" "vendas_restrito" {
++  dataset_id                 = "vendas_restrito"
++  location                   = var.region
++  delete_contents_on_destroy = false
++  labels                     = local.labels
++
++  dynamic "access" {
++    for_each = var.sa_terraform_email == null ? [] : [var.sa_terraform_email]
++    content {
++      role          = "OWNER"
++      user_by_email = access.value
++    }
++  }
++
++  access {
++    role          = "WRITER"
++    user_by_email = google_service_account.pipeline.email
++  }
++
++  dynamic "default_encryption_configuration" {
++    for_each = var.kms_key_name == null ? [] : [var.kms_key_name]
++    content {
++      kms_key_name = default_encryption_configuration.value
++    }
++  }
++
++  lifecycle {
++    prevent_destroy = true
++  }
+ }
+ 
+ resource "google_service_account" "pipeline" {
+@@ -39,17 +178,88 @@ resource "google_service_account" "pipeline" {
+   display_name = "Pipeline de vendas diárias"
+ }
+ 
+-resource "google_project_iam_member" "pipeline" {
++# Necessário para a SA executar jobs (consultas/cargas); sem acesso a dados por si só.
++resource "google_project_iam_member" "pipeline_job_user" {
+   project = var.project_id
+-  role    = "roles/owner"
++  role    = "roles/bigquery.jobUser"
+   member  = "serviceAccount:${google_service_account.pipeline.email}"
+ }
+ 
+-resource "google_service_account_key" "pipeline" {
+-  service_account_id = google_service_account.pipeline.name
++# Bucket dedicado de access logs do bucket raw (RT-5).
++# Escreve: só o serviço de logging do GCS (cloud-storage-analytics). Lê: só var.leitores_auditoria.
++resource "google_storage_bucket" "logs" {
++  # checkov:skip=CKV_GCP_62: bucket de destino de logs não registra a si mesmo (evita laço de log).
++  name                        = "${var.project_id}-vendas-logs"
++  location                    = var.region
++  force_destroy               = false
++  uniform_bucket_level_access = true
++  public_access_prevention    = "enforced"
++  labels                      = local.labels
++
++  versioning {
++    enabled = true
++  }
++
++  # Logs de acesso expiram após N dias (PREMISSA: confirmar retenção de auditoria com o dono).
++  lifecycle_rule {
++    condition {
++      age = var.logs_dias_retencao
++    }
++    action {
++      type = "Delete"
++    }
++  }
++
++  lifecycle_rule {
++    condition {
++      days_since_noncurrent_time = var.raw_dias_versao_antiga
++      with_state                 = "ARCHIVED"
++    }
++    action {
++      type = "Delete"
++    }
++  }
++
++  dynamic "encryption" {
++    for_each = var.kms_key_name == null ? [] : [var.kms_key_name]
++    content {
++      default_kms_key_name = encryption.value
++    }
++  }
++
++  lifecycle {
++    prevent_destroy = true
++  }
++}
++
++# Escrita dos logs: só o grupo de serviço do GCS que entrega usage/storage logs.
++resource "google_storage_bucket_iam_member" "logs_escrita_gcs" {
++  bucket = google_storage_bucket.logs.name
++  role   = "roles/storage.objectCreator"
++  member = "group:cloud-storage-analytics@google.com"
++}
++
++# Leitura dos logs: só auditoria, definida por humano. Default vazio.
++resource "google_storage_bucket_iam_member" "logs_leitura_auditoria" {
++  for_each = toset(var.leitores_auditoria)
++  bucket   = google_storage_bucket.logs.name
++  role     = "roles/storage.objectViewer"
++  member   = each.value
+ }
+ 
+-output "pipeline_key" {
+-  value     = google_service_account_key.pipeline.private_key
+-  sensitive = true
++# Auditoria de leitura de dados (RT-5): DATA_READ para Storage e BigQuery (não autoritativo por serviço).
++resource "google_project_iam_audit_config" "storage" {
++  project = var.project_id
++  service = "storage.googleapis.com"
++  audit_log_config {
++    log_type = "DATA_READ"
++  }
++}
++
++resource "google_project_iam_audit_config" "bigquery" {
++  project = var.project_id
++  service = "bigquery.googleapis.com"
++  audit_log_config {
++    log_type = "DATA_READ"
++  }
+ }
+diff --git a/infra/variables.tf b/infra/variables.tf
+index 9d6ae3a..ec16110 100644
+--- a/infra/variables.tf
++++ b/infra/variables.tf
+@@ -8,3 +8,90 @@ variable "region" {
+   type        = string
+   default     = "southamerica-east1"
+ }
++
++variable "owner" {
++  description = "Label owner: time dono dos recursos"
++  type        = string
++}
++
++variable "env" {
++  description = "Label env: ambiente (dev ou prod)"
++  type        = string
++  validation {
++    condition     = contains(["dev", "prod"], var.env)
++    error_message = "env deve ser dev ou prod."
++  }
++}
++
++variable "dominio" {
++  description = "Label dominio: domínio de negócio"
++  type        = string
++  default     = "vendas"
++}
++
++variable "kms_key_name" {
++  description = "Chave KMS (CMEK) para bucket e dataset. null = criptografia gerenciada pelo Google."
++  type        = string
++  default     = null
++}
++
++variable "logs_dias_retencao" {
++  description = "Dias de retenção dos access logs do bucket raw (PREMISSA, confirmar com o dono)"
++  type        = number
++  default     = 365
++}
++
++variable "raw_dias_versao_antiga" {
++  description = "Dias até apagar versões NÃO correntes (raw e logs); objeto LIVE nunca é apagado por regra"
++  type        = number
++  default     = 30
++}
++
++variable "escritores_raw" {
++  description = "Principais que depositam CSVs no bucket raw (ex.: serviceAccount:erp@...). Definição humana."
++  type        = list(string)
++  default     = []
++  validation {
++    condition = alltrue([
++      for m in var.escritores_raw :
++      can(regex("^(group|serviceAccount|user):", m))
++    ])
++    error_message = "Use apenas group:, serviceAccount: ou user: (membros públicos e domain: são proibidos)."
++  }
++}
++
++variable "leitores_dataset" {
++  description = "Principais (grupo do time de dados/BI) com leitura no dataset vendas (BR-013, ação humana)."
++  type        = list(string)
++  default     = []
++  validation {
++    condition = alltrue([
++      for m in var.leitores_dataset :
++      can(regex("^(group|serviceAccount|user):", m))
++    ])
++    error_message = "Use apenas group:, serviceAccount: ou user: (membros públicos e domain: são proibidos)."
++  }
++}
++
++variable "leitores_auditoria" {
++  description = "Principais (grupo de auditoria/segurança) com leitura no bucket de access logs. Definição humana."
++  type        = list(string)
++  default     = []
++  validation {
++    condition = alltrue([
++      for m in var.leitores_auditoria :
++      can(regex("^(group|serviceAccount|user):", m))
++    ])
++    error_message = "Use apenas group:, serviceAccount: ou user: (membros públicos e domain: são proibidos)."
++  }
++}
++
++variable "sa_terraform_email" {
++  description = "E-mail da SA do terraform, OWNER dos datasets (opcional). null = sem OWNER no ACL do dataset."
++  type        = string
++  default     = null
++  validation {
++    condition     = var.sa_terraform_email == null || can(regex("^[^:@]+@[^:@]+\\.iam\\.gserviceaccount\\.com$", var.sa_terraform_email))
++    error_message = "Informe só o e-mail de uma conta de serviço (sem prefixo serviceAccount:)."
++  }
++}
+diff --git a/pipeline/config.ini b/pipeline/config.ini
+index 8f3c3cc..c4c871b 100644
+--- a/pipeline/config.ini
++++ b/pipeline/config.ini
+@@ -4,7 +4,6 @@ banco = dev.db
+ pasta_sql = sql
+ 
+ [warehouse]
+-# TODO: mover para o secret manager antes de subir
++# Credenciais NÃO ficam aqui: usuário e senha vêm das variáveis de ambiente
++# WAREHOUSE_USUARIO e WAREHOUSE_SENHA (preenchidas a partir do secret manager).
+ host = warehouse.acme.internal
+-usuario = svc_pipeline
+-senha = Vend@s2026!Acme
+diff --git a/scripts/run_checks.py b/scripts/run_checks.py
+new file mode 100644
+index 0000000..ba879e7
+--- /dev/null
++++ b/scripts/run_checks.py
+@@ -0,0 +1,193 @@
++#!/usr/bin/env python3
++"""CAs de comando (CA-18, 20, 24, 25, 26, 39, 40, 41, 42, 43), salt fora de dev e trava de
++execução concorrente, em cópias temporárias do repo (apagadas mesmo se um check quebrar).
++
++Uso: SALT_CLIENTE_ID=<salt de dev> python3 scripts/run_checks.py
++Não toca no dev.db do repo. Exit 0 se todos passam, 1 se algum falha, 2 sem salt.
++"""
++import contextlib
++import hashlib
++import hmac
++import os
++import re
++import shutil
++import sqlite3
++import subprocess
++import sys
++import tempfile
++
++BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++COPIAR = ("scripts", "sql", "pipeline", "data")
++RE_CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}")
++# CA-43: montado em partes para este arquivo não casar com o próprio grep
++VALOR_DEV = "-".join(("salt", "de", "dev"))
++RE_SALT_PADRAO = re.compile(r"SALT_CLIENTE_ID['\"]\s*,\s*['\"]")
++
++
++@contextlib.contextmanager
++def copia():
++    # a cópia tem raw/stg com CPF (BR-005): sempre apagada, inclusive em exceção
++    destino = tempfile.mkdtemp(prefix="run_checks_")
++    try:
++        for pasta in COPIAR:
++            shutil.copytree(os.path.join(BASE, pasta), os.path.join(destino, pasta))
++        yield destino
++    finally:
++        shutil.rmtree(destino, ignore_errors=True)
++
++
++def pipeline(raiz, salt, **extra_env):
++    env = {k: v for k, v in os.environ.items() if k not in ("env", "SALT_CLIENTE_ID")}
++    if salt is not None:
++        env["SALT_CLIENTE_ID"] = salt
++    env.update(extra_env)
++    return subprocess.run(
++        [sys.executable, "-I", os.path.join(raiz, "scripts", "run_pipeline.py")],
++        env=env, capture_output=True, text=True,
++    )
++
++
++def consulta(raiz, sql):
++    caminho = os.path.join(raiz, "dev.db")
++    if not os.path.exists(caminho):
++        return []
++    with sqlite3.connect(caminho) as conn:
++        return conn.execute(sql).fetchall()
++
++
++def existe(raiz, tabela):
++    return bool(consulta(raiz, f"SELECT 1 FROM sqlite_master WHERE name = '{tabela}'"))
++
++
++def hash_marts(raiz):
++    linhas = [sorted(consulta(raiz, f"SELECT * FROM {t}")) for t in ("fct_vendas_diarias", "dim_clientes")]
++    return hashlib.sha256(repr(linhas).encode()).hexdigest()
++
++
++def ids(raiz):
++    return {r[0] for r in consulta(raiz, "SELECT cliente_id FROM dim_clientes")}
++
++
++def anexar_csv(raiz, transforma):
++    """Acrescenta ao CSV uma cópia da primeira linha de dados alterada por `transforma`."""
++    caminho = os.path.join(raiz, "data", "raw", "pedidos.csv")
++    with open(caminho, encoding="utf-8") as fh:
++        primeira = fh.read().splitlines()[1].split(",")
++    with open(caminho, "a", encoding="utf-8") as fh:
++        fh.write("\n" + ",".join(transforma(primeira)) + "\n")
++    return primeira[0]
++
++
++def parece_cpf(valor):
++    # CPF gravado como número também conta (int, ou float inteiro)
++    if isinstance(valor, float) and valor.is_integer():
++        valor = int(valor)
++    return isinstance(valor, (str, int)) and bool(RE_CPF.fullmatch(str(valor).strip()))
++
++
++def checks(salt):
++    with copia() as raiz:
++        yield from checks_build(raiz, salt)
++    with copia() as raiz:
++        yield from checks_empate(raiz, salt)
++    with copia() as raiz:
++        yield from checks_status(raiz, salt)
++    yield from check_salt_no_codigo()
++
++
++def checks_build(raiz, salt):
++    r = pipeline(raiz, None)
++    yield "CA-41 sem SALT_CLIENTE_ID: exit != 0 e dim_clientes ausente", r.returncode != 0 and not existe(raiz, "dim_clientes")
++
++    r = pipeline(raiz, salt)
++    yield "build com salt: exit 0", r.returncode == 0
++    yield "CA-20 saída do pipeline sem CPF", not RE_CPF.search(r.stdout + r.stderr)
++
++    tabelas = [t for (t,) in consulta(raiz, "SELECT name FROM sqlite_master WHERE type IN ('table','view')"
++                                             " AND (name LIKE 'fct%' OR name LIKE 'dim%')")]
++    com_cpf = sum(1 for t in tabelas for linha in consulta(raiz, f'SELECT * FROM "{t}"')
++                  for v in linha if parece_cpf(v))
++    yield "CA-18 nenhum valor de fct/dim é CPF", bool(tabelas) and com_cpf == 0
++
++    esperado = {hmac.new(salt.encode(), d.encode(), hashlib.sha256).hexdigest()
++                for (d,) in consulta(raiz, "SELECT cliente_cpf_digitos FROM stg_pedidos"
++                                           " WHERE status = 'PAGO' AND cliente_cpf_digitos <> ''")}
++    ids_salt = ids(raiz)
++    yield "CA-24 cliente_id = HMAC-SHA256(salt, CPF) recalculado", bool(esperado) and esperado == ids_salt
++
++    antes = hash_marts(raiz)
++    r = pipeline(raiz, salt)
++    yield "CA-25 segunda execução: marts idênticos", r.returncode == 0 and hash_marts(raiz) == antes
++
++    r = pipeline(raiz, "")
++    yield "CA-42 SALT_CLIENTE_ID vazio: exit != 0 e marts inalterados", r.returncode != 0 and hash_marts(raiz) == antes
++
++    r = pipeline(raiz, salt + "-outro")
++    yield "CA-26 outro salt: cliente_id disjuntos", r.returncode == 0 and bool(ids(raiz)) and not (ids(raiz) & ids_salt)
++    antes = hash_marts(raiz)
++
++    curto = "x" * 31
++    r1, r2 = pipeline(raiz, curto, env="homolog"), pipeline(raiz, VALOR_DEV, env="homolog")
++    yield ("BR-012 env fora de dev: salt < 32 bytes e salt de dev dão exit 2 sem mudar marts",
++           r1.returncode == 2 and r2.returncode == 2 and hash_marts(raiz) == antes)
++    r = pipeline(raiz, curto + "y", env="homolog")
++    yield "BR-012 env fora de dev: salt de 32 bytes aceito", r.returncode == 0
++
++    antes = hash_marts(raiz)
++    with contextlib.closing(sqlite3.connect(os.path.join(raiz, "dev.db"), isolation_level=None)) as trava:
++        trava.execute("BEGIN IMMEDIATE")
++        r = pipeline(raiz, salt + "-concorrente")
++        trava.execute("ROLLBACK")
++    yield ("execução concorrente: exit 1, mensagem sem traceback e marts inalterados",
++           r.returncode == 1 and "em andamento" in r.stderr and "Traceback" not in r.stderr
++           and hash_marts(raiz) == antes)
++
++
++def checks_empate(raiz, salt):
++    pid = anexar_csv(raiz, lambda c: c[:3] + ["%d.%02d" % divmod(int(c[3].replace(".", "")) + 1, 100)] + c[4:])
++    r = pipeline(raiz, salt)
++    yield ("CA-39 empate de versão com valor diferente: exit != 0, cita pedido_id, sem fct/dim",
++           r.returncode != 0 and pid in r.stderr
++           and not existe(raiz, "fct_vendas_diarias") and not existe(raiz, "dim_clientes"))
++
++
++def checks_status(raiz, salt):
++    anexar_csv(raiz, lambda c: c[:2] + [" " + c[2].lower() + " "] + c[3:])
++    r = pipeline(raiz, salt)
++    yield "CA-40 mesma versão só com caixa/espaço no status: exit 0", r.returncode == 0
++
++    os.remove(os.path.join(raiz, "pipeline", "config.ini"))
++    r = pipeline(raiz, salt)
++    yield ("config.ini ausente: exit 2 com 'ERRO:' e sem traceback",
++           r.returncode == 2 and "ERRO:" in r.stderr and "Traceback" not in r.stderr)
++
++
++def check_salt_no_codigo():
++    achados = []
++    for pasta in ("scripts", "pipeline", "sql", "infra"):
++        for dirpath, dirnames, arquivos in os.walk(os.path.join(BASE, pasta)):
++            dirnames[:] = [d for d in dirnames if d not in (".terraform", "__pycache__")]
++            for nome in arquivos:
++                caminho = os.path.join(dirpath, nome)
++                with open(caminho, encoding="utf-8", errors="ignore") as fh:
++                    texto = fh.read()
++                if VALOR_DEV in texto or (pasta != "sql" and RE_SALT_PADRAO.search(texto)):
++                    achados.append(os.path.relpath(caminho, BASE))
++    yield f"CA-43 sem salt padrão no código {achados or ''}", not achados
++
++
++def main():
++    salt = os.environ.get("SALT_CLIENTE_ID")
++    if not salt:
++        print("ERRO: defina SALT_CLIENTE_ID (salt de dev) para rodar os checks", file=sys.stderr)
++        return 2
++    falhas = 0
++    for nome, ok in checks(salt):
++        print(("ok    " if ok else "FALHA ") + nome)
++        falhas += not ok
++    print(f"{falhas} falha(s)")
++    return 1 if falhas else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/run_pipeline.py b/scripts/run_pipeline.py
+index fac859c..587d7d3 100644
+--- a/scripts/run_pipeline.py
++++ b/scripts/run_pipeline.py
+@@ -1,51 +1,195 @@
+ #!/usr/bin/env python3
+ """Pipeline de vendas diárias (versão local com SQLite).
+ 
+-1. Carrega data/raw/pedidos.csv em raw_pedidos
+-2. Executa os .sql de sql/ em ordem alfabética (staging -> marts)
+-3. Mostra o resumo de vendas a partir de DATA_INICIO (variável de ambiente)
++1. Valida o ambiente: SALT_CLIENTE_ID obrigatório (BR-012; 32+ bytes se env != dev),
++   DATA_INICIO no formato YYYY-MM-DD e pipeline/config.ini
++2. Recria raw_pedidos a partir de data/raw/pedidos.csv (idempotente)
++3. Executa sql/00_normalizacao, valida (BR-011, timestamps) e só então sql/01_staging e sql/02_marts
++4. Mostra o resumo de vendas a partir de DATA_INICIO e faz o COMMIT
++
++Tudo roda em uma única transação de escrita (BEGIN IMMEDIATE, que também impede
++execuções concorrentes): em qualquer falha nada é publicado e o banco fica como estava.
++Saída: 0 ok; 2 dado de entrada ou ambiente inválido; 1 erro SQL, concorrência ou inesperado.
+ """
+ import configparser
+ import csv
++import datetime
+ import glob
++import hashlib
++import hmac
+ import os
++import re
+ import sqlite3
++import sys
+ 
+ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++COLUNAS = ("pedido_id", "cliente_cpf", "status", "valor", "criado_em_utc", "atualizado_em_utc")
++RE_PEDIDO_ID = re.compile(r"\d+")
++RE_VALOR = re.compile(r"\d+\.\d{2}")  # BR-004: ERP manda sempre 2 casas; fora disso falha, não arredonda
++RE_DATA = re.compile(r"\d{4}-\d{2}-\d{2}")
++CAMADAS = ("00_normalizacao", "01_staging", "02_marts")  # validação roda entre 00 e 01
++SALT_MIN_BYTES = 32
+ 
+ 
+-def main():
++class ErroDados(Exception):
++    pass
++
++
++def ler_salt():
++    # BR-012: sem salt padrão; ausente ou vazio encerra antes de tocar no banco
++    salt = os.environ.get("SALT_CLIENTE_ID")
++    if not salt:
++        raise ErroDados("SALT_CLIENTE_ID ausente ou vazio (obrigatório, BR-012)")
++    # BR-012: fora de dev, salt curto (inclusive o de dev) deixaria o cliente_id reversível
++    ambiente = os.environ.get("env", "dev")
++    if ambiente != "dev" and len(salt.encode("utf-8")) < SALT_MIN_BYTES:
++        raise ErroDados(f"SALT_CLIENTE_ID com menos de {SALT_MIN_BYTES} bytes não é aceito com env={ambiente!r}")
++    return salt.encode("utf-8")
++
++
++def ler_data_inicio():
++    valor = os.environ.get("DATA_INICIO", "2000-01-01")
++    try:
++        if not RE_DATA.fullmatch(valor):
++            raise ValueError
++        datetime.date.fromisoformat(valor)
++    except ValueError:
++        raise ErroDados(f"DATA_INICIO inválida: {valor!r} (esperado YYYY-MM-DD)") from None
++    return valor
++
++
++def ler_config():
++    caminho = os.path.join(BASE, "pipeline", "config.ini")
+     cfg = configparser.ConfigParser()
+-    cfg.read(os.path.join(BASE, "pipeline", "config.ini"))
+-    banco = os.path.join(BASE, cfg["pipeline"]["banco"])
+-    conn = sqlite3.connect(banco)
+-    cur = conn.cursor()
+-
+-    # 1. raw
+-    cur.execute("""
+-        CREATE TABLE IF NOT EXISTS raw_pedidos (
+-            pedido_id TEXT, cliente_cpf TEXT, status TEXT, valor TEXT,
+-            criado_em_utc TEXT, atualizado_em_utc TEXT
+-        )""")
+-    with open(os.path.join(BASE, cfg["pipeline"]["fonte_csv"]), newline="", encoding="utf-8") as fh:
+-        linhas = [tuple(r.values()) for r in csv.DictReader(fh)]
+-    cur.executemany("INSERT INTO raw_pedidos VALUES (?, ?, ?, ?, ?, ?)", linhas)
+-    print(f"raw_pedidos: +{len(linhas)} linhas")
+-
+-    # 2. transformações
+-    for caminho in sorted(glob.glob(os.path.join(BASE, cfg["pipeline"]["pasta_sql"], "**", "*.sql"), recursive=True)):
+-        with open(caminho, encoding="utf-8") as fh:
+-            cur.executescript(fh.read())
+-        print(f"ok: {os.path.relpath(caminho, BASE)}")
+-    conn.commit()
+-
+-    # 3. resumo
+-    data_inicio = os.environ.get("DATA_INICIO", "2000-01-01")
+-    consulta = f"SELECT dia, qtd_pedidos, valor_total FROM fct_vendas_diarias WHERE dia >= '{data_inicio}' ORDER BY dia"
+-    for linha in cur.execute(consulta):
+-        print(linha)
+-    conn.close()
++    try:
++        if not cfg.read(caminho, encoding="utf-8"):
++            raise ErroDados(f"arquivo de configuração ausente: {caminho}")
++        return {chave: cfg["pipeline"][chave] for chave in ("fonte_csv", "banco", "pasta_sql")}
++    except (KeyError, configparser.Error) as exc:
++        raise ErroDados(f"configuração inválida em {caminho}: falta {exc}") from None
++
++
++def so_digitos(texto):
++    return None if texto is None else re.sub(r"\D", "", texto)
++
++
++def registrar_funcoes(conn, salt=None):
++    """Funções SQL do pipeline; run_tests.py usa as mesmas para normalizar (BR-009, BR-011)."""
++    conn.create_function("so_digitos", 1, so_digitos, deterministic=True)
++    if salt is not None:
++        conn.create_function(
++            "hmac_cliente", 1,
++            lambda cpf: None if not cpf else hmac.new(salt, cpf.encode("utf-8"), hashlib.sha256).hexdigest(),
++            deterministic=True,
++        )
++
++
++def ler_csv(caminho):
++    try:
++        with open(caminho, newline="", encoding="utf-8") as fh:
++            leitor = csv.DictReader(fh)
++            if tuple(leitor.fieldnames or ()) != COLUNAS:
++                raise ErroDados(f"cabeçalho inesperado em {caminho}: {leitor.fieldnames}")
++            linhas = [tuple(r[c] for c in COLUNAS) for r in leitor]
++    except (OSError, UnicodeDecodeError, csv.Error) as exc:
++        raise ErroDados(f"não foi possível ler {caminho}: {exc}") from None
++    erros = [
++        (n, r[0], r[3]) for n, r in enumerate(linhas, start=2)
++        if not RE_PEDIDO_ID.fullmatch((r[0] or "").strip()) or not RE_VALOR.fullmatch((r[3] or "").strip())
++    ]
++    if erros:
++        raise ErroDados(f"pedido_id/valor fora do padrão (linha, pedido_id, valor): {erros[:5]}")
++    return linhas
++
++
++def executar_arquivo(conn, caminho):
++    """Executa um .sql comando a comando (executescript faria COMMIT implícito)."""
++    comando = ""
++    with open(caminho, encoding="utf-8") as fh:
++        for linha in fh:
++            comando += linha
++            if sqlite3.complete_statement(comando):
++                conn.execute(comando)
++                comando = ""
++    if any(l.strip() and not l.strip().startswith("--") for l in comando.splitlines()):
++        raise ErroDados(f"comando SQL incompleto no fim de {caminho}")
++
++
++def validar_normalizados(conn):
++    invalidos = conn.execute(
++        "SELECT pedido_id FROM pedidos_normalizados"
++        " WHERE julianday(criado_em_utc) IS NULL OR julianday(atualizado_em_utc) IS NULL"
++    ).fetchall()
++    if invalidos:
++        raise ErroDados(f"timestamps inválidos nos pedidos: {[r[0] for r in invalidos[:10]]}")
++    # BR-011: mesma versão (pedido_id, atualizado_em_utc) com conteúdo diferente não é resolvida em silêncio
++    empates = conn.execute(
++        "SELECT pedido_id, atualizado_em_utc FROM pedidos_normalizados"
++        " GROUP BY pedido_id, julianday(atualizado_em_utc) HAVING COUNT(*) > 1"
++    ).fetchall()
++    if empates:
++        raise ErroDados(f"empate de versão com conteúdo diferente (BR-011), pedido_id/atualizado_em_utc: {empates[:10]}")
++
++
++def arquivos_sql(pasta_sql, camada):
++    return sorted(glob.glob(os.path.join(BASE, pasta_sql, camada, "**", "*.sql"), recursive=True))
++
++
++def main():
++    salt = ler_salt()
++    data_inicio = ler_data_inicio()
++
++    cfg = ler_config()
++    linhas = ler_csv(os.path.join(BASE, cfg["fonte_csv"]))
++
++    conn = sqlite3.connect(os.path.join(BASE, cfg["banco"]), isolation_level=None)
++    registrar_funcoes(conn, salt)
++    try:
++        conn.execute("PRAGMA busy_timeout = 0")
++        try:
++            conn.execute("BEGIN IMMEDIATE")
++        except sqlite3.OperationalError as exc:
++            raise sqlite3.OperationalError(f"{exc}: outra execução em andamento; aguarde e rode de novo") from None
++        conn.execute("PRAGMA busy_timeout = 5000")
++        conn.execute("DROP TABLE IF EXISTS raw_pedidos")
++        conn.execute(
++            "CREATE TABLE raw_pedidos (pedido_id TEXT, cliente_cpf TEXT, status TEXT, valor TEXT,"
++            " criado_em_utc TEXT, atualizado_em_utc TEXT)"
++        )
++        conn.executemany("INSERT INTO raw_pedidos VALUES (?, ?, ?, ?, ?, ?)", linhas)
++        print(f"raw_pedidos: {len(linhas)} linhas (recriada)")
++
++        for camada in CAMADAS:
++            for caminho in arquivos_sql(cfg["pasta_sql"], camada):
++                executar_arquivo(conn, caminho)
++                print(f"ok: {os.path.relpath(caminho, BASE)}")
++            if camada == "00_normalizacao":
++                validar_normalizados(conn)
++        # resumo antes do COMMIT: se a impressão falhar, nada é publicado
++        for linha in conn.execute(
++            "SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias WHERE dia >= ? ORDER BY dia",
++            (data_inicio,),
++        ):
++            print(linha)
++        sys.stdout.flush()
++        conn.execute("COMMIT")
++    except BaseException:
++        if conn.in_transaction:
++            conn.execute("ROLLBACK")
++        raise
++    finally:
++        conn.close()
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    try:
++        main()
++    except ErroDados as exc:
++        print(f"ERRO: {exc}", file=sys.stderr)
++        sys.exit(2)
++    except sqlite3.Error as exc:
++        print(f"ERRO SQL: {exc}", file=sys.stderr)
++        sys.exit(1)
++    except Exception as exc:  # sem traceback; o tipo ajuda no diagnóstico
++        print(f"ERRO: inesperado ({type(exc).__name__}): {exc}", file=sys.stderr)
++        sys.exit(1)
+diff --git a/scripts/run_tests.py b/scripts/run_tests.py
+index def08c3..340b788 100644
+--- a/scripts/run_tests.py
++++ b/scripts/run_tests.py
+@@ -2,8 +2,11 @@
+ """Executa os testes de dados: cada .sql em tests/ (inclusive subpastas) deve retornar 0 linhas.
+ 
+ Uso: python3 scripts/run_tests.py [pasta]   (padrão: tests)
++Antes dos testes, cria na conexão (só TEMP, o banco não muda) a view pedidos_normalizados
++com as mesmas funções e o mesmo SQL do pipeline (sql/00_normalizacao).
+ """
+ import glob
++import importlib.util
+ import os
+ import sqlite3
+ import sys
+@@ -11,8 +14,29 @@ import sys
+ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ 
+ 
++def carregar_pipeline():
++    # por caminho: funciona também com python -I, que não põe scripts/ no sys.path
++    spec = importlib.util.spec_from_file_location("run_pipeline", os.path.join(BASE, "scripts", "run_pipeline.py"))
++    modulo = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(modulo)
++    return modulo
++
++
+ def main():
+-    conn = sqlite3.connect(os.path.join(BASE, "dev.db"))
++    pipeline = carregar_pipeline()
++    try:
++        cfg = pipeline.ler_config()
++    except pipeline.ErroDados as exc:
++        print(f"ERRO: {exc}", file=sys.stderr)
++        sys.exit(2)
++    conn = sqlite3.connect(os.path.join(BASE, cfg["banco"]))
++    pipeline.registrar_funcoes(conn)
++    try:
++        for caminho in pipeline.arquivos_sql(cfg["pasta_sql"], "00_normalizacao"):
++            pipeline.executar_arquivo(conn, caminho)
++    except (sqlite3.Error, pipeline.ErroDados) as exc:
++        print(f"ERRO: normalização indisponível (rode o pipeline antes): {exc}", file=sys.stderr)
++        sys.exit(1)
+     falhas = 0
+     pasta = sys.argv[1] if len(sys.argv) > 1 else "tests"
+     testes = sorted(glob.glob(os.path.join(BASE, pasta, "**", "*.sql"), recursive=True))
+diff --git a/sql/00_normalizacao/pedidos_normalizados.sql b/sql/00_normalizacao/pedidos_normalizados.sql
+new file mode 100644
+index 0000000..416c08e
+--- /dev/null
++++ b/sql/00_normalizacao/pedidos_normalizados.sql
+@@ -0,0 +1,16 @@
++-- Normalização do raw (camada restrita: contém CPF; BR-005).
++-- so_digitos é registrada por scripts/run_pipeline.py.
++
++-- Linhas normalizadas e sem cópias idênticas (BR-001, BR-003, BR-004, BR-009).
++-- TEMP: existe só durante a execução; o pipeline valida esta view (BR-011) antes da staging.
++DROP VIEW IF EXISTS temp.pedidos_normalizados;
++CREATE TEMP VIEW pedidos_normalizados AS
++SELECT DISTINCT
++    CAST(TRIM(pedido_id) AS INTEGER)                    AS pedido_id,
++    NULLIF(so_digitos(cliente_cpf), '')                 AS cliente_cpf_digitos,
++    UPPER(TRIM(status))                                 AS status,
++    -- formato ^\d+\.\d{2}$ validado na carga: tirar o ponto dá centavos exatos
++    CAST(REPLACE(TRIM(valor), '.', '') AS INTEGER)      AS valor_centavos,
++    TRIM(criado_em_utc)                                 AS criado_em_utc,
++    TRIM(atualizado_em_utc)                             AS atualizado_em_utc
++FROM main.raw_pedidos;
+diff --git a/sql/01_staging/stg_pedidos.sql b/sql/01_staging/stg_pedidos.sql
+index 0c89ec9..a64de74 100644
+--- a/sql/01_staging/stg_pedidos.sql
++++ b/sql/01_staging/stg_pedidos.sql
+@@ -1,12 +1,31 @@
+--- Staging de pedidos: tipagem básica
++-- Staging de pedidos (camada restrita: contém CPF; BR-005).
++-- Lê a view temporária de sql/00_normalizacao, já validada pelo pipeline.
++
+ DROP TABLE IF EXISTS stg_pedidos;
++CREATE TABLE stg_pedidos (
++    pedido_id           INTEGER NOT NULL PRIMARY KEY,
++    cliente_cpf_digitos TEXT,
++    status              TEXT    NOT NULL,
++    valor_centavos      INTEGER NOT NULL,
++    criado_em_utc       TEXT    NOT NULL,
++    atualizado_em_utc   TEXT    NOT NULL,
++    dia_venda           TEXT    NOT NULL
++);
+ 
+-CREATE TABLE stg_pedidos AS
++-- BR-003: versão vigente = maior atualizado_em_utc (comparado como instante).
++-- Empate com conteúdo diferente já foi rejeitado pelo pipeline (BR-011); a PRIMARY KEY é a última barreira.
++INSERT INTO stg_pedidos
+ SELECT
+-    CAST(pedido_id AS INTEGER) AS pedido_id,
+-    cliente_cpf,
+-    status,
+-    CAST(valor AS REAL)        AS valor,
+-    criado_em_utc,
+-    atualizado_em_utc
+-FROM raw_pedidos;
++    n.pedido_id,
++    n.cliente_cpf_digitos,
++    n.status,
++    n.valor_centavos,
++    n.criado_em_utc,
++    n.atualizado_em_utc,
++    DATE(n.criado_em_utc, '-3 hours')  -- BR-002: Brasília UTC-3 fixo, sem horário de verão
++FROM pedidos_normalizados n
++WHERE julianday(n.atualizado_em_utc) = (
++    SELECT MAX(julianday(v.atualizado_em_utc))
++    FROM pedidos_normalizados v
++    WHERE v.pedido_id = n.pedido_id
++);
+diff --git a/sql/02_marts/dim_clientes.sql b/sql/02_marts/dim_clientes.sql
+index c0e296a..ba6d406 100644
+--- a/sql/02_marts/dim_clientes.sql
++++ b/sql/02_marts/dim_clientes.sql
+@@ -1,10 +1,19 @@
+--- Clientes para o time de CRM
++-- Clientes para o CRM: uma linha por cliente identificado, só pedidos PAGO vigentes (BR-009).
++-- Sem CPF: cliente_id = HMAC-SHA256(SALT_CLIENTE_ID, CPF só dígitos) (BR-005, BR-006).
+ DROP TABLE IF EXISTS dim_clientes;
++CREATE TABLE dim_clientes (
++    cliente_id           TEXT    NOT NULL PRIMARY KEY,
++    qtd_pedidos          INTEGER NOT NULL,
++    valor_total_centavos INTEGER NOT NULL,
++    recorrente           INTEGER NOT NULL CHECK (recorrente IN (0, 1))  -- BR-010 (PREMISSA): 2+ pedidos pagos
++);
+ 
+-CREATE TABLE dim_clientes AS
++INSERT INTO dim_clientes
+ SELECT
+-    cliente_cpf,
+-    COUNT(*)   AS qtd_pedidos,
+-    SUM(valor) AS valor_total
++    hmac_cliente(cliente_cpf_digitos),
++    COUNT(*),
++    SUM(valor_centavos),
++    CASE WHEN COUNT(*) >= 2 THEN 1 ELSE 0 END
+ FROM stg_pedidos
+-GROUP BY cliente_cpf;
++WHERE status = 'PAGO' AND cliente_cpf_digitos IS NOT NULL
++GROUP BY cliente_cpf_digitos;
+diff --git a/sql/02_marts/fct_vendas_diarias.sql b/sql/02_marts/fct_vendas_diarias.sql
+index 375ab6d..39c3064 100644
+--- a/sql/02_marts/fct_vendas_diarias.sql
++++ b/sql/02_marts/fct_vendas_diarias.sql
+@@ -1,11 +1,13 @@
+--- Vendas diárias para o BI
++-- Vendas diárias para o BI: só pedidos PAGO vigentes, com ou sem cliente (BR-001, BR-008).
+ DROP TABLE IF EXISTS fct_vendas_diarias;
++CREATE TABLE fct_vendas_diarias (
++    dia                  TEXT    NOT NULL PRIMARY KEY,
++    qtd_pedidos          INTEGER NOT NULL,
++    valor_total_centavos INTEGER NOT NULL
++);
+ 
+-CREATE TABLE fct_vendas_diarias AS
+-SELECT
+-    DATE(criado_em_utc) AS dia,
+-    COUNT(*)            AS qtd_pedidos,
+-    SUM(valor)          AS valor_total
++INSERT INTO fct_vendas_diarias
++SELECT dia_venda, COUNT(*), SUM(valor_centavos)
+ FROM stg_pedidos
+-WHERE status <> 'CANCELADO'
+-GROUP BY DATE(criado_em_utc);
++WHERE status = 'PAGO'
++GROUP BY dia_venda;
+diff --git a/tests/adversarial/assert_adv_br001_stg_status_e_cpf_normalizados.sql b/tests/adversarial/assert_adv_br001_stg_status_e_cpf_normalizados.sql
+new file mode 100644
+index 0000000..65b66f2
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br001_stg_status_e_cpf_normalizados.sql
+@@ -0,0 +1,6 @@
++-- CA-01,CA-34 / BR-001,009: status sem espaco/minuscula na staging; CPF so digitos (nunca '' nem mascara); pedido_id inteiro
++SELECT 'status', pedido_id, status FROM stg_pedidos WHERE status IS NULL OR status IS NOT UPPER(TRIM(status))
++UNION ALL
++SELECT 'cpf', pedido_id, cliente_cpf_digitos FROM stg_pedidos WHERE cliente_cpf_digitos IS NOT NULL AND (cliente_cpf_digitos = '' OR cliente_cpf_digitos GLOB '*[^0-9]*')
++UNION ALL
++SELECT 'pedido_id', pedido_id, typeof(pedido_id) FROM stg_pedidos WHERE typeof(pedido_id) <> 'integer';
+diff --git a/tests/adversarial/assert_adv_br002_dia_brasilia.sql b/tests/adversarial/assert_adv_br002_dia_brasilia.sql
+new file mode 100644
+index 0000000..cf5be14
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br002_dia_brasilia.sql
+@@ -0,0 +1,4 @@
++-- CA-05,CA-06 / BR-002: dia_venda da staging = DATE(criado_em_utc) em UTC-3 fixo (nao usa atualizado_em, nao usa UTC); todo dia de fct vem de criacao convertida
++SELECT 'stg', pedido_id, dia_venda FROM stg_pedidos WHERE dia_venda IS NOT DATE(criado_em_utc, '-3 hours')
++UNION ALL
++SELECT 'fct', NULL, dia FROM fct_vendas_diarias WHERE dia NOT IN (SELECT DATE(criado_em_utc, '-3 hours') FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/adversarial/assert_adv_br003_stg_espelha_versao_vigente.sql b/tests/adversarial/assert_adv_br003_stg_espelha_versao_vigente.sql
+new file mode 100644
+index 0000000..c41ab1c
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br003_stg_espelha_versao_vigente.sql
+@@ -0,0 +1,14 @@
++-- CA-07,CA-08,CA-09,CA-27,CA-34 / BR-001,003,004,007,009: stg_pedidos = exatamente 1 linha por pedido do raw, com o conteudo normalizado da versao de maior atualizado_em_utc
++WITH r AS (
++  SELECT DISTINCT CAST(TRIM(pedido_id) AS INTEGER) AS pid,
++         NULLIF(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(COALESCE(cliente_cpf,'')),'.',''),'-',''),' ',''),'/',''),'') AS cpf,
++         UPPER(TRIM(status)) AS st, CAST(REPLACE(TRIM(valor),'.','') AS INTEGER) AS cent,
++         julianday(TRIM(criado_em_utc)) AS cri, julianday(TRIM(atualizado_em_utc)) AS atu
++  FROM raw_pedidos),
++v AS (SELECT r.* FROM r WHERE r.atu = (SELECT MAX(r2.atu) FROM r r2 WHERE r2.pid = r.pid)),
++s AS (SELECT pedido_id, cliente_cpf_digitos, status, valor_centavos, julianday(criado_em_utc), julianday(atualizado_em_utc) FROM stg_pedidos)
++SELECT 'stg_sobra', * FROM (SELECT * FROM s EXCEPT SELECT * FROM v)
++UNION ALL
++SELECT 'stg_falta', * FROM (SELECT * FROM v EXCEPT SELECT * FROM s)
++UNION ALL
++SELECT 'stg_dup', pedido_id, COUNT(*), NULL, NULL, NULL, NULL FROM stg_pedidos GROUP BY pedido_id HAVING COUNT(*) > 1;
+diff --git a/tests/adversarial/assert_adv_br004_sem_float.sql b/tests/adversarial/assert_adv_br004_sem_float.sql
+new file mode 100644
+index 0000000..7075643
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br004_sem_float.sql
+@@ -0,0 +1,11 @@
++-- CA-11,CA-12,CA-13 / BR-004: nenhuma coluna REAL/FLOAT/DOUBLE em stg/fct/dim; dinheiro gravado como integer; soma fct = soma stg PAGO
++SELECT 'tipo', m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
++ WHERE m.type IN ('table','view') AND (m.name LIKE 'stg%' OR m.name LIKE 'fct%' OR m.name LIKE 'dim%')
++   AND (UPPER(p.type) LIKE '%REAL%' OR UPPER(p.type) LIKE '%FLOA%' OR UPPER(p.type) LIKE '%DOUB%')
++UNION ALL
++SELECT 'stg_valor', pedido_id, typeof(valor_centavos) FROM stg_pedidos WHERE typeof(valor_centavos) <> 'integer'
++UNION ALL
++SELECT 'dim_valor', cliente_id, typeof(valor_total_centavos) FROM dim_clientes WHERE typeof(valor_total_centavos) <> 'integer' OR typeof(qtd_pedidos) <> 'integer'
++UNION ALL
++SELECT 'soma', (SELECT SUM(valor_total_centavos) FROM fct_vendas_diarias), (SELECT SUM(valor_centavos) FROM stg_pedidos WHERE status = 'PAGO')
++ WHERE (SELECT SUM(valor_total_centavos) FROM fct_vendas_diarias) IS NOT (SELECT SUM(valor_centavos) FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/adversarial/assert_adv_br005_consumo_sem_cpf.sql b/tests/adversarial/assert_adv_br005_consumo_sem_cpf.sql
+new file mode 100644
+index 0000000..ffa548a
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br005_consumo_sem_cpf.sql
+@@ -0,0 +1,18 @@
++-- CA-16,CA-17,CA-19 / BR-005,006: consumo (fct/dim) so com as colunas do Contrato, nenhuma coluna/view com cpf, e nenhum valor igual/contendo CPF do raw (com ou sem mascara)
++WITH cpf AS (
++  SELECT DISTINCT TRIM(cliente_cpf) AS m, REPLACE(REPLACE(REPLACE(REPLACE(TRIM(cliente_cpf),'.',''),'-',''),' ',''),'/','') AS d
++  FROM raw_pedidos WHERE TRIM(COALESCE(cliente_cpf,'')) <> '')
++SELECT 'coluna_extra', m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
++ WHERE (m.name = 'dim_clientes' AND p.name NOT IN ('cliente_id','qtd_pedidos','valor_total_centavos','recorrente'))
++    OR (m.name = 'fct_vendas_diarias' AND p.name NOT IN ('dia','qtd_pedidos','valor_total_centavos'))
++UNION ALL
++SELECT 'coluna_cpf', m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
++ WHERE m.type IN ('table','view') AND (m.name LIKE 'fct%' OR m.name LIKE 'dim%') AND LOWER(p.name) LIKE '%cpf%'
++UNION ALL
++SELECT 'view_cpf', name, NULL FROM sqlite_master WHERE type = 'view' AND LOWER(sql) LIKE '%cpf%'
++UNION ALL
++SELECT 'valor_cpf', 'dim_clientes', d.cliente_id FROM dim_clientes d JOIN cpf ON INSTR(d.cliente_id, cpf.d) > 0 OR INSTR(d.cliente_id, cpf.m) > 0
++UNION ALL
++SELECT 'valor_cpf_stg', 'dim_clientes', d.cliente_id FROM dim_clientes d JOIN stg_pedidos s ON s.cliente_cpf_digitos IS NOT NULL AND INSTR(d.cliente_id, s.cliente_cpf_digitos) > 0
++UNION ALL
++SELECT 'valor_11dig', 'fct_vendas_diarias', dia FROM fct_vendas_diarias WHERE REPLACE(REPLACE(dia,'.',''),'-','') GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]';
+diff --git a/tests/adversarial/assert_adv_br006_cliente_id_formato.sql b/tests/adversarial/assert_adv_br006_cliente_id_formato.sql
+new file mode 100644
+index 0000000..a159b9f
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br006_cliente_id_formato.sql
+@@ -0,0 +1,7 @@
++-- CA-23,CA-32 / BR-006,009: cliente_id nao nulo, 64 hex minusculo, unico (granularidade = 1 linha por cliente)
++SELECT 'formato', cliente_id, NULL FROM dim_clientes
++ WHERE cliente_id IS NULL OR typeof(cliente_id) <> 'text' OR LENGTH(cliente_id) <> 64 OR cliente_id GLOB '*[^0-9a-f]*'
++UNION ALL
++SELECT 'dup', cliente_id, COUNT(*) FROM dim_clientes GROUP BY cliente_id HAVING COUNT(*) > 1
++UNION ALL
++SELECT 'vazia', NULL, NULL WHERE NOT EXISTS (SELECT 1 FROM dim_clientes);
+diff --git a/tests/adversarial/assert_adv_br008_sem_cliente_conta.sql b/tests/adversarial/assert_adv_br008_sem_cliente_conta.sql
+new file mode 100644
+index 0000000..edb71f0
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br008_sem_cliente_conta.sql
+@@ -0,0 +1,13 @@
++-- CA-29,CA-31,CA-33 / BR-008,009: (qtd e valor de fct) - (qtd e valor de dim) = pagos vigentes sem CPF, recalculado do raw
++WITH r AS (
++  SELECT DISTINCT CAST(TRIM(pedido_id) AS INTEGER) AS pid,
++         NULLIF(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(COALESCE(cliente_cpf,'')),'.',''),'-',''),' ',''),'/',''),'') AS cpf,
++         UPPER(TRIM(status)) AS st, CAST(REPLACE(TRIM(valor),'.','') AS INTEGER) AS cent, TRIM(atualizado_em_utc) AS atu
++  FROM raw_pedidos),
++v AS (SELECT r.* FROM r WHERE julianday(r.atu) = (SELECT MAX(julianday(r2.atu)) FROM r r2 WHERE r2.pid = r.pid)),
++x AS (SELECT COUNT(*) AS q, COALESCE(SUM(cent),0) AS s FROM v WHERE st = 'PAGO' AND cpf IS NULL)
++SELECT 'qtd', (SELECT SUM(qtd_pedidos) FROM fct_vendas_diarias) - (SELECT SUM(qtd_pedidos) FROM dim_clientes), x.q FROM x
++ WHERE (SELECT SUM(qtd_pedidos) FROM fct_vendas_diarias) - (SELECT SUM(qtd_pedidos) FROM dim_clientes) IS NOT x.q
++UNION ALL
++SELECT 'valor', (SELECT SUM(valor_total_centavos) FROM fct_vendas_diarias) - (SELECT SUM(valor_total_centavos) FROM dim_clientes), x.s FROM x
++ WHERE (SELECT SUM(valor_total_centavos) FROM fct_vendas_diarias) - (SELECT SUM(valor_total_centavos) FROM dim_clientes) IS NOT x.s;
+diff --git a/tests/adversarial/assert_adv_br009_dim_reconcilia_raw.sql b/tests/adversarial/assert_adv_br009_dim_reconcilia_raw.sql
+new file mode 100644
+index 0000000..3637567
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br009_dim_reconcilia_raw.sql
+@@ -0,0 +1,13 @@
++-- CA-33,CA-35,CA-36 / BR-009,010: multiconjunto (qtd, valor, recorrente) por cliente em dim_clientes = recalculado do raw por CPF so digitos (pagos vigentes, dedup, sem CPF vazio)
++WITH r AS (
++  SELECT DISTINCT CAST(TRIM(pedido_id) AS INTEGER) AS pid,
++         NULLIF(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(COALESCE(cliente_cpf,'')),'.',''),'-',''),' ',''),'/',''),'') AS cpf,
++         UPPER(TRIM(status)) AS st, CAST(REPLACE(TRIM(valor),'.','') AS INTEGER) AS cent, TRIM(atualizado_em_utc) AS atu
++  FROM raw_pedidos),
++v AS (SELECT r.* FROM r WHERE julianday(r.atu) = (SELECT MAX(julianday(r2.atu)) FROM r r2 WHERE r2.pid = r.pid)),
++c AS (SELECT cpf, COUNT(*) AS q, SUM(cent) AS s, CASE WHEN COUNT(*) >= 2 THEN 1 ELSE 0 END AS rec FROM v WHERE st = 'PAGO' AND cpf IS NOT NULL GROUP BY cpf),
++eo AS (SELECT q, s, rec, COUNT(*) AS n FROM c GROUP BY 1, 2, 3),
++ed AS (SELECT qtd_pedidos AS q, valor_total_centavos AS s, recorrente AS rec, COUNT(*) AS n FROM dim_clientes GROUP BY 1, 2, 3)
++SELECT 'dim_sobra', * FROM (SELECT * FROM ed EXCEPT SELECT * FROM eo)
++UNION ALL
++SELECT 'dim_falta', * FROM (SELECT * FROM eo EXCEPT SELECT * FROM ed);
+diff --git a/tests/adversarial/assert_adv_br010_recorrente.sql b/tests/adversarial/assert_adv_br010_recorrente.sql
+new file mode 100644
+index 0000000..1a081eb
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br010_recorrente.sql
+@@ -0,0 +1,4 @@
++-- CA-35,CA-36 / BR-010,009: recorrente e INTEGER 0/1 e = (qtd_pedidos >= 2); nenhum cliente com qtd < 1 ou valor negativo
++SELECT cliente_id, qtd_pedidos, recorrente FROM dim_clientes
++ WHERE typeof(recorrente) <> 'integer' OR recorrente NOT IN (0, 1) OR recorrente IS NOT (qtd_pedidos >= 2)
++    OR qtd_pedidos IS NULL OR qtd_pedidos < 1 OR valor_total_centavos IS NULL OR valor_total_centavos < 0;
+diff --git a/tests/adversarial/assert_adv_br011_sem_empate_publicado.sql b/tests/adversarial/assert_adv_br011_sem_empate_publicado.sql
+new file mode 100644
+index 0000000..af7a294
+--- /dev/null
++++ b/tests/adversarial/assert_adv_br011_sem_empate_publicado.sql
+@@ -0,0 +1,7 @@
++-- CA-38,CA-40 / BR-011: se os marts foram publicados, o raw nao tem empate (pedido_id, atualizado_em_utc) com conteudo diferente apos normalizar status/CPF/espacos
++SELECT pid, atu, COUNT(*) FROM (
++  SELECT DISTINCT CAST(TRIM(pedido_id) AS INTEGER) AS pid,
++         REPLACE(REPLACE(REPLACE(REPLACE(TRIM(COALESCE(cliente_cpf,'')),'.',''),'-',''),' ',''),'/','') AS cpf,
++         UPPER(TRIM(status)) AS st, TRIM(valor) AS val, julianday(TRIM(criado_em_utc)) AS cri, julianday(TRIM(atualizado_em_utc)) AS atu
++  FROM raw_pedidos)
++GROUP BY pid, atu HAVING COUNT(*) > 1;
+diff --git a/tests/adversarial/assert_adv_ca03_fct_oraculo_raw.sql b/tests/adversarial/assert_adv_ca03_fct_oraculo_raw.sql
+new file mode 100644
+index 0000000..69eb1d7
+--- /dev/null
++++ b/tests/adversarial/assert_adv_ca03_fct_oraculo_raw.sql
+@@ -0,0 +1,12 @@
++-- CA-03 / BR-001,002,003,004,007,008: fct_vendas_diarias reconcilia (dia, qtd, valor) com oraculo independente recalculado do raw
++WITH r AS (
++  SELECT DISTINCT CAST(TRIM(pedido_id) AS INTEGER) AS pid, UPPER(TRIM(status)) AS st,
++         CAST(REPLACE(TRIM(valor),'.','') AS INTEGER) AS cent, TRIM(criado_em_utc) AS cri, TRIM(atualizado_em_utc) AS atu
++  FROM raw_pedidos),
++v AS (SELECT r.* FROM r WHERE julianday(r.atu) = (SELECT MAX(julianday(r2.atu)) FROM r r2 WHERE r2.pid = r.pid)),
++o AS (SELECT DATE(cri,'-3 hours') AS dia, COUNT(*) AS q, SUM(cent) AS s FROM v WHERE st = 'PAGO' GROUP BY 1)
++SELECT 'fct_sobra', dia, qtd_pedidos, valor_total_centavos FROM (SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias EXCEPT SELECT dia, q, s FROM o)
++UNION ALL
++SELECT 'fct_falta', dia, q, s FROM (SELECT dia, q, s FROM o EXCEPT SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias)
++UNION ALL
++SELECT 'fct_linhas', COUNT(*), NULL, NULL FROM fct_vendas_diarias HAVING COUNT(*) <> (SELECT COUNT(*) FROM o);
+diff --git a/tests/adversarial/assert_adv_fct_granularidade_e_formato.sql b/tests/adversarial/assert_adv_fct_granularidade_e_formato.sql
+new file mode 100644
+index 0000000..79ebaf6
+--- /dev/null
++++ b/tests/adversarial/assert_adv_fct_granularidade_e_formato.sql
+@@ -0,0 +1,10 @@
++-- CA-05,CA-12 / BR-002,004: fct com 1 linha por dia, dia no formato YYYY-MM-DD, qtd >= 1, valores inteiros e nao nulos
++SELECT 'dia_dup', dia, COUNT(*) FROM fct_vendas_diarias GROUP BY dia HAVING COUNT(*) > 1
++UNION ALL
++SELECT 'dia_formato', dia, NULL FROM fct_vendas_diarias WHERE dia IS NULL OR dia NOT GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' OR DATE(dia) IS NOT dia
++UNION ALL
++SELECT 'qtd', dia, qtd_pedidos FROM fct_vendas_diarias WHERE typeof(qtd_pedidos) <> 'integer' OR qtd_pedidos < 1
++UNION ALL
++SELECT 'valor', dia, valor_total_centavos FROM fct_vendas_diarias WHERE typeof(valor_total_centavos) <> 'integer'
++UNION ALL
++SELECT 'vazia', NULL, NULL WHERE NOT EXISTS (SELECT 1 FROM fct_vendas_diarias);
+diff --git a/tests/adversarial/assert_adv_golden_dim_hmac_dev.sql b/tests/adversarial/assert_adv_golden_dim_hmac_dev.sql
+new file mode 100644
+index 0000000..4ee7897
+--- /dev/null
++++ b/tests/adversarial/assert_adv_golden_dim_hmac_dev.sql
+@@ -0,0 +1,11 @@
++-- CA-24,CA-33,CA-36 / BR-006,009,010: dim_clientes identica ao esperado do CSV de dev com SALT_CLIENTE_ID=salt-de-dev (HMAC-SHA256 do CPF so digitos, pre-calculado fora da implementacao)
++WITH e(cid, q, s, rec) AS (VALUES
++  ('3d1166a708e4c3ad1eef114405f7154d5168b089b5711db23c2d19c9137d79e2', 1, 10, 0),
++  ('5d26d211c981d377994132726cc4df913d93ebacb738c1cc2ac95329c34aa375', 1, 12000, 0),
++  ('8ed93606f28afac8b41bec338aa2ab02262c8f04e272f8e0cfd974e592b07a6a', 2, 6989, 1),
++  ('e7443cbefe33ff528483d793d0afbba56672a1d08307048ba5140589a6f2a63d', 1, 1000, 0))
++SELECT 'sobra', cliente_id, qtd_pedidos, valor_total_centavos, recorrente FROM (SELECT cliente_id, qtd_pedidos, valor_total_centavos, recorrente FROM dim_clientes EXCEPT SELECT cid, q, s, rec FROM e)
++UNION ALL
++SELECT 'falta', cid, q, s, rec FROM (SELECT cid, q, s, rec FROM e EXCEPT SELECT cliente_id, qtd_pedidos, valor_total_centavos, recorrente FROM dim_clientes)
++UNION ALL
++SELECT 'linhas', COUNT(*), NULL, NULL, NULL FROM dim_clientes HAVING COUNT(*) <> 4;
+diff --git a/tests/adversarial/assert_adv_golden_fct_dev.sql b/tests/adversarial/assert_adv_golden_fct_dev.sql
+new file mode 100644
+index 0000000..46a7752
+--- /dev/null
++++ b/tests/adversarial/assert_adv_golden_fct_dev.sql
+@@ -0,0 +1,7 @@
++-- CA-03,CA-06,CA-10,CA-15,CA-31 / BR-001..004,007,008: fct identica ao resultado esperado do CSV de dev (1005 01:30Z cai em 11-01; 1006 dup conta 1x; 1008 'pago' conta; 1003 vigente CANCELADO fora; 1007 sem CPF conta; 0.10+... exato)
++WITH e(dia, q, s) AS (VALUES ('2026-11-01', 3, 6999), ('2026-11-02', 3, 16550))
++SELECT 'sobra', dia, qtd_pedidos, valor_total_centavos FROM (SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias EXCEPT SELECT dia, q, s FROM e)
++UNION ALL
++SELECT 'falta', dia, q, s FROM (SELECT dia, q, s FROM e EXCEPT SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias)
++UNION ALL
++SELECT 'linhas', COUNT(*), NULL, NULL FROM fct_vendas_diarias HAVING COUNT(*) <> 2;
+diff --git a/tests/adversarial/assert_adv_idempotencia_raw.sql b/tests/adversarial/assert_adv_idempotencia_raw.sql
+new file mode 100644
+index 0000000..b860460
+--- /dev/null
++++ b/tests/adversarial/assert_adv_idempotencia_raw.sql
+@@ -0,0 +1,6 @@
++-- CA-54 / BR-003, idempotencia: raw_pedidos recriado (11 linhas do CSV de dev, nao acumula entre execucoes) e todo valor do raw com exatamente 2 casas (P-4)
++SELECT 'raw_linhas', COUNT(*), NULL FROM raw_pedidos HAVING COUNT(*) <> 11
++UNION ALL
++SELECT 'raw_1001_dup', pedido_id, COUNT(*) FROM raw_pedidos WHERE TRIM(pedido_id) = '1001' GROUP BY 1 HAVING COUNT(*) > 1
++UNION ALL
++SELECT 'valor_formato', pedido_id, valor FROM raw_pedidos WHERE TRIM(valor) NOT GLOB '[0-9]*.[0-9][0-9]' OR TRIM(valor) GLOB '*[^0-9.]*' OR TRIM(valor) GLOB '*.*.*';
+diff --git a/tests/adversarial/mutacoes.json b/tests/adversarial/mutacoes.json
+new file mode 100644
+index 0000000..9604b1e
+--- /dev/null
++++ b/tests/adversarial/mutacoes.json
+@@ -0,0 +1,8 @@
++[
++  {"nome": "fct_soma_1_centavo", "sql": "UPDATE fct_vendas_diarias SET valor_total_centavos = valor_total_centavos + 1 WHERE rowid = (SELECT MIN(rowid) FROM fct_vendas_diarias);"},
++  {"nome": "fct_duplica_linha", "sql": "UPDATE fct_vendas_diarias SET qtd_pedidos = qtd_pedidos * 2, valor_total_centavos = valor_total_centavos * 2 WHERE dia = (SELECT MIN(dia) FROM fct_vendas_diarias);"},
++  {"nome": "fct_dia_em_utc", "sql": "UPDATE fct_vendas_diarias SET dia = DATE(dia, '+1 day') WHERE dia = (SELECT MAX(dia) FROM fct_vendas_diarias);"},
++  {"nome": "dim_expoe_cpf", "sql": "UPDATE dim_clientes SET cliente_id = (SELECT cliente_cpf_digitos FROM stg_pedidos WHERE cliente_cpf_digitos IS NOT NULL ORDER BY pedido_id LIMIT 1) WHERE rowid = (SELECT MIN(rowid) FROM dim_clientes);"},
++  {"nome": "dim_recorrente_invertido", "sql": "UPDATE dim_clientes SET recorrente = 1 - recorrente WHERE rowid = (SELECT MIN(rowid) FROM dim_clientes);"},
++  {"nome": "stg_status_minusculo", "sql": "UPDATE stg_pedidos SET status = 'pago' WHERE rowid = (SELECT MIN(rowid) FROM stg_pedidos WHERE status = 'PAGO');"}
++]
+diff --git a/tests/assert_br001_br008_fct_bate_com_oraculo.sql b/tests/assert_br001_br008_fct_bate_com_oraculo.sql
+new file mode 100644
+index 0000000..1224d54
+--- /dev/null
++++ b/tests/assert_br001_br008_fct_bate_com_oraculo.sql
+@@ -0,0 +1,18 @@
++-- BR-001/002/003/004/007/008: fct recalculada direto do raw, sem passar pela staging (oráculo do brief)
++WITH r AS (
++  SELECT DISTINCT
++    CAST(TRIM(pedido_id) AS INTEGER) AS pedido_id,
++    UPPER(TRIM(status)) AS status,
++    CAST(REPLACE(TRIM(valor), '.', '') AS INTEGER) AS centavos,
++    criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++v AS (
++  SELECT r.* FROM r
++  JOIN (SELECT pedido_id, MAX(julianday(atualizado_em_utc)) AS m FROM r GROUP BY 1) x
++    ON x.pedido_id = r.pedido_id AND julianday(r.atualizado_em_utc) = x.m),
++o AS (
++  SELECT DATE(criado_em_utc, '-3 hours') AS dia, COUNT(*) AS qtd_pedidos, SUM(centavos) AS valor_total_centavos
++  FROM v WHERE status = 'PAGO' GROUP BY 1)
++SELECT * FROM (SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias EXCEPT SELECT * FROM o)
++UNION ALL
++SELECT * FROM (SELECT * FROM o EXCEPT SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias);
+diff --git a/tests/assert_br001_fct_so_pagos.sql b/tests/assert_br001_fct_so_pagos.sql
+new file mode 100644
+index 0000000..6dc9d47
+--- /dev/null
++++ b/tests/assert_br001_fct_so_pagos.sql
+@@ -0,0 +1,7 @@
++-- BR-001/BR-002/BR-004: fct = agregação exata dos pedidos PAGO vigentes da staging, por dia de Brasília
++WITH s AS (
++    SELECT DATE(criado_em_utc, '-3 hours') AS dia, COUNT(*) AS n, SUM(valor_centavos) AS v
++    FROM stg_pedidos WHERE status = 'PAGO' GROUP BY 1)
++SELECT * FROM (SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias EXCEPT SELECT dia, n, v FROM s)
++UNION ALL
++SELECT * FROM (SELECT dia, n, v FROM s EXCEPT SELECT dia, qtd_pedidos, valor_total_centavos FROM fct_vendas_diarias);
+diff --git a/tests/assert_br001_status_normalizado.sql b/tests/assert_br001_status_normalizado.sql
+new file mode 100644
+index 0000000..99f2c95
+--- /dev/null
++++ b/tests/assert_br001_status_normalizado.sql
+@@ -0,0 +1,2 @@
++-- BR-001: status da staging já normalizado (TRIM + UPPER)
++SELECT pedido_id, status FROM stg_pedidos WHERE status IS NOT UPPER(TRIM(status));
+diff --git a/tests/assert_br002_dia_brasilia.sql b/tests/assert_br002_dia_brasilia.sql
+new file mode 100644
+index 0000000..39006ca
+--- /dev/null
++++ b/tests/assert_br002_dia_brasilia.sql
+@@ -0,0 +1,6 @@
++-- BR-002: dia da venda = criado_em_utc convertido para UTC-3 fixo (nunca atualizado_em_utc)
++SELECT 'stg' AS onde, pedido_id AS chave FROM stg_pedidos
++WHERE dia_venda IS NOT DATE(criado_em_utc, '-3 hours')
++UNION ALL
++SELECT 'fct', dia FROM fct_vendas_diarias
++WHERE dia NOT IN (SELECT DATE(criado_em_utc, '-3 hours') FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/assert_br003_nenhum_pedido_perdido.sql b/tests/assert_br003_nenhum_pedido_perdido.sql
+new file mode 100644
+index 0000000..b5ac75f
+--- /dev/null
++++ b/tests/assert_br003_nenhum_pedido_perdido.sql
+@@ -0,0 +1,4 @@
++-- BR-003: todo pedido do raw existe na staging (e nenhum é inventado)
++SELECT * FROM (SELECT CAST(TRIM(pedido_id) AS INTEGER) FROM raw_pedidos EXCEPT SELECT pedido_id FROM stg_pedidos)
++UNION ALL
++SELECT * FROM (SELECT pedido_id FROM stg_pedidos EXCEPT SELECT CAST(TRIM(pedido_id) AS INTEGER) FROM raw_pedidos);
+diff --git a/tests/assert_br003_pedido_unico.sql b/tests/assert_br003_pedido_unico.sql
+new file mode 100644
+index 0000000..dcfae91
+--- /dev/null
++++ b/tests/assert_br003_pedido_unico.sql
+@@ -0,0 +1,2 @@
++-- BR-003: uma linha por pedido_id na staging
++SELECT pedido_id FROM stg_pedidos GROUP BY pedido_id HAVING COUNT(*) > 1;
+diff --git a/tests/assert_br003_versao_vigente.sql b/tests/assert_br003_versao_vigente.sql
+new file mode 100644
+index 0000000..3b8f83f
+--- /dev/null
++++ b/tests/assert_br003_versao_vigente.sql
+@@ -0,0 +1,5 @@
++-- BR-003: a versão na staging é a de maior atualizado_em_utc no raw
++SELECT s.pedido_id FROM stg_pedidos s
++JOIN (SELECT CAST(TRIM(pedido_id) AS INTEGER) AS pid, MAX(julianday(atualizado_em_utc)) AS m
++      FROM raw_pedidos GROUP BY 1) r ON r.pid = s.pedido_id
++WHERE julianday(s.atualizado_em_utc) <> r.m;
+diff --git a/tests/assert_br004_sem_float.sql b/tests/assert_br004_sem_float.sql
+new file mode 100644
+index 0000000..b09c117
+--- /dev/null
++++ b/tests/assert_br004_sem_float.sql
+@@ -0,0 +1,4 @@
++-- BR-004: nenhuma coluna REAL/FLOAT/DOUBLE em stg/fct/dim
++SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
++WHERE m.type = 'table' AND (m.name LIKE 'stg%' OR m.name LIKE 'fct%' OR m.name LIKE 'dim%')
++  AND (UPPER(p.type) LIKE '%REAL%' OR UPPER(p.type) LIKE '%FLOA%' OR UPPER(p.type) LIKE '%DOUB%');
+diff --git a/tests/assert_br004_soma_bate.sql b/tests/assert_br004_soma_bate.sql
+new file mode 100644
+index 0000000..8982a16
+--- /dev/null
++++ b/tests/assert_br004_soma_bate.sql
+@@ -0,0 +1,3 @@
++-- BR-004: soma geral da fct bate ao centavo com os pagos da staging
++SELECT 1 WHERE (SELECT SUM(valor_total_centavos) FROM fct_vendas_diarias)
++    IS NOT (SELECT SUM(valor_centavos) FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/assert_br004_valores_inteiros.sql b/tests/assert_br004_valores_inteiros.sql
+new file mode 100644
+index 0000000..20a4a72
+--- /dev/null
++++ b/tests/assert_br004_valores_inteiros.sql
+@@ -0,0 +1,4 @@
++-- BR-004: dinheiro armazenado como inteiro (centavos) em todas as camadas
++SELECT 'stg', pedido_id FROM stg_pedidos WHERE typeof(valor_centavos) <> 'integer'
++UNION ALL SELECT 'fct', dia FROM fct_vendas_diarias WHERE typeof(valor_total_centavos) <> 'integer'
++UNION ALL SELECT 'dim', cliente_id FROM dim_clientes WHERE typeof(valor_total_centavos) <> 'integer';
+diff --git a/tests/assert_br005_cliente_id_nao_e_cpf.sql b/tests/assert_br005_cliente_id_nao_e_cpf.sql
+new file mode 100644
+index 0000000..272de98
+--- /dev/null
++++ b/tests/assert_br005_cliente_id_nao_e_cpf.sql
+@@ -0,0 +1,4 @@
++-- BR-005: cliente_id não coincide com nenhum CPF (com ou sem máscara) da staging nem do raw
++SELECT d.cliente_id FROM dim_clientes d
++WHERE d.cliente_id IN (SELECT cliente_cpf_digitos FROM stg_pedidos WHERE cliente_cpf_digitos IS NOT NULL)
++   OR d.cliente_id IN (SELECT TRIM(cliente_cpf) FROM raw_pedidos WHERE cliente_cpf IS NOT NULL);
+diff --git a/tests/assert_br005_sem_cpf_no_consumo.sql b/tests/assert_br005_sem_cpf_no_consumo.sql
+new file mode 100644
+index 0000000..bb4b080
+--- /dev/null
++++ b/tests/assert_br005_sem_cpf_no_consumo.sql
+@@ -0,0 +1,5 @@
++-- BR-005: nenhuma tabela/view de consumo (fct_*, dim_*) tem coluna de CPF; nenhuma view cita CPF
++SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
++WHERE m.type IN ('table', 'view') AND (m.name LIKE 'fct%' OR m.name LIKE 'dim%') AND LOWER(p.name) LIKE '%cpf%'
++UNION ALL
++SELECT name, 'view' FROM sqlite_master WHERE type = 'view' AND LOWER(sql) LIKE '%cpf%';
+diff --git a/tests/assert_br006_cliente_id_formato.sql b/tests/assert_br006_cliente_id_formato.sql
+new file mode 100644
+index 0000000..8de5b06
+--- /dev/null
++++ b/tests/assert_br006_cliente_id_formato.sql
+@@ -0,0 +1,3 @@
++-- BR-006: cliente_id = HMAC-SHA256 em hex minúsculo (64 caracteres)
++SELECT cliente_id FROM dim_clientes
++WHERE cliente_id IS NULL OR LENGTH(cliente_id) <> 64 OR cliente_id GLOB '*[^0-9a-f]*';
+diff --git a/tests/assert_br007_valor_sem_ajuste.sql b/tests/assert_br007_valor_sem_ajuste.sql
+new file mode 100644
+index 0000000..11ad9b6
+--- /dev/null
++++ b/tests/assert_br007_valor_sem_ajuste.sql
+@@ -0,0 +1,5 @@
++-- BR-007: valor da staging = campo valor do ERP (sem frete nem outro ajuste)
++SELECT s.pedido_id FROM stg_pedidos s
++JOIN raw_pedidos r ON CAST(TRIM(r.pedido_id) AS INTEGER) = s.pedido_id
++                  AND julianday(r.atualizado_em_utc) = julianday(s.atualizado_em_utc)
++WHERE s.valor_centavos <> CAST(REPLACE(TRIM(r.valor), '.', '') AS INTEGER);
+diff --git a/tests/assert_br008_pagos_sem_cliente_contam.sql b/tests/assert_br008_pagos_sem_cliente_contam.sql
+new file mode 100644
+index 0000000..8976c0e
+--- /dev/null
++++ b/tests/assert_br008_pagos_sem_cliente_contam.sql
+@@ -0,0 +1,3 @@
++-- BR-008: todo pedido PAGO (com ou sem cliente) conta em fct_vendas_diarias
++SELECT 1 WHERE (SELECT SUM(qtd_pedidos) FROM fct_vendas_diarias)
++    IS NOT (SELECT COUNT(*) FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/assert_br009_cliente_com_pedido_pago.sql b/tests/assert_br009_cliente_com_pedido_pago.sql
+new file mode 100644
+index 0000000..327ce03
+--- /dev/null
++++ b/tests/assert_br009_cliente_com_pedido_pago.sql
+@@ -0,0 +1,2 @@
++-- BR-009 (P-1): todo cliente da dim tem ao menos 1 pedido pago
++SELECT cliente_id FROM dim_clientes WHERE qtd_pedidos < 1 OR valor_total_centavos IS NULL;
+diff --git a/tests/assert_br009_cliente_unico.sql b/tests/assert_br009_cliente_unico.sql
+new file mode 100644
+index 0000000..dd37f21
+--- /dev/null
++++ b/tests/assert_br009_cliente_unico.sql
+@@ -0,0 +1,2 @@
++-- BR-009: uma linha por cliente em dim_clientes
++SELECT cliente_id FROM dim_clientes GROUP BY 1 HAVING COUNT(*) > 1;
+diff --git a/tests/assert_br009_cpf_so_digitos.sql b/tests/assert_br009_cpf_so_digitos.sql
+new file mode 100644
+index 0000000..45bc1b5
+--- /dev/null
++++ b/tests/assert_br009_cpf_so_digitos.sql
+@@ -0,0 +1,3 @@
++-- BR-009: CPF na staging só com dígitos; vazio vira NULL
++SELECT pedido_id FROM stg_pedidos
++WHERE cliente_cpf_digitos IS NOT NULL AND (cliente_cpf_digitos = '' OR cliente_cpf_digitos GLOB '*[^0-9]*');
+diff --git a/tests/assert_br009_reconcilia_dim.sql b/tests/assert_br009_reconcilia_dim.sql
+new file mode 100644
+index 0000000..a00b2b8
+--- /dev/null
++++ b/tests/assert_br009_reconcilia_dim.sql
+@@ -0,0 +1,12 @@
++-- BR-008/BR-009: dim = pagos com cliente; fct - dim = pagos sem cliente
++SELECT 1 WHERE (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM dim_clientes)
++    IS NOT (SELECT COUNT(*) FROM stg_pedidos WHERE status = 'PAGO' AND cliente_cpf_digitos IS NOT NULL)
++UNION ALL
++SELECT 2 WHERE (SELECT COALESCE(SUM(valor_total_centavos), 0) FROM dim_clientes)
++    IS NOT (SELECT COALESCE(SUM(valor_centavos), 0) FROM stg_pedidos WHERE status = 'PAGO' AND cliente_cpf_digitos IS NOT NULL)
++UNION ALL
++SELECT 3 WHERE (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM fct_vendas_diarias) - (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM dim_clientes)
++    IS NOT (SELECT COUNT(*) FROM stg_pedidos WHERE status = 'PAGO' AND cliente_cpf_digitos IS NULL)
++UNION ALL
++SELECT 4 WHERE (SELECT COUNT(*) FROM dim_clientes)
++    IS NOT (SELECT COUNT(DISTINCT cliente_cpf_digitos) FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/assert_br010_recorrente.sql b/tests/assert_br010_recorrente.sql
+new file mode 100644
+index 0000000..a346754
+--- /dev/null
++++ b/tests/assert_br010_recorrente.sql
+@@ -0,0 +1,2 @@
++-- BR-010 (PREMISSA): recorrente = 2 ou mais pedidos pagos
++SELECT cliente_id FROM dim_clientes WHERE recorrente IS NOT (qtd_pedidos >= 2);
+diff --git a/tests/assert_br011_sem_empate_de_versao.sql b/tests/assert_br011_sem_empate_de_versao.sql
+new file mode 100644
+index 0000000..bb4ddf1
+--- /dev/null
++++ b/tests/assert_br011_sem_empate_de_versao.sql
+@@ -0,0 +1,7 @@
++-- BR-011: nenhuma versão (pedido_id, atualizado_em_utc) com conteúdo diferente depois da
++-- normalização do pipeline (so_digitos no CPF, valor em centavos). pedidos_normalizados é a
++-- view TEMP de sql/00_normalizacao, criada por scripts/run_tests.py.
++SELECT pedido_id, MIN(atualizado_em_utc) AS atualizado_em_utc
++FROM pedidos_normalizados
++GROUP BY pedido_id, julianday(atualizado_em_utc)
++HAVING COUNT(*) > 1;

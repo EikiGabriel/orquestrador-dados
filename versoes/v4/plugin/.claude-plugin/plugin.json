@@ -1,0 +1,12 @@
+{
+  "name": "data-squad",
+  "displayName": "Data Squad",
+  "version": "4.0.0",
+  "description": "Squad de agentes para pipelines de dados (infra + SQL + orquestração): triagem por tamanho, agentes chamados só quando o diff toca a área deles, modelo escolhido pela dificuldade da tarefa, scripts no lugar de LLM para o trabalho mecânico, teto de custo por run, guardrails de produção e LGPD.",
+  "author": {
+    "name": "Eiki Gabriel"
+  },
+  "repository": "https://github.com/eikigabriel/orquestrador-dados",
+  "license": "MIT",
+  "keywords": ["dados", "sql", "pipeline", "terraform", "agentes", "orquestracao", "custo", "lgpd"]
+}

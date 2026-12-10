@@ -1,0 +1,130 @@
+{
+  "run": "20261209-200733-vendas-diarias-hardening",
+  "criado_em": "2026-12-09T20:07:33+00:00",
+  "status": "concluido",
+  "passo": 8,
+  "iter": 3,
+  "modo": "G",
+  "git": {
+    "ativo": true,
+    "base": "f6299e8424e2625fa3a544e6e6a46f80704cf750",
+    "branch": "squad/20261209-200733-vendas-diarias-hardening",
+    "branch_origem": "master",
+    "commits": [
+      {
+        "iter": 1,
+        "rotulo": "build",
+        "sha": "15cecc7df508013de9ded2ffa4e6f03fd0c2296e"
+      },
+      {
+        "iter": 2,
+        "rotulo": "build",
+        "sha": "36aa00b5aa2d2b78bbf5f4a4801b2deb00f6676b"
+      },
+      {
+        "iter": 3,
+        "rotulo": "build",
+        "sha": "7e40b8f4b14d7347ab2da1e1a8e8fcbf9fbdeab6"
+      },
+      {
+        "iter": 3,
+        "rotulo": "final",
+        "sha": "d0ed142ace292624c626f1ffd511fe7d29a19659"
+      }
+    ]
+  },
+  "historico": [
+    {
+      "ts": "2026-12-09T20:07:50+00:00",
+      "passo": 0,
+      "modo": "G"
+    },
+    {
+      "ts": "2026-12-09T20:08:11+00:00",
+      "passo": 0,
+      "iter": 0
+    },
+    {
+      "ts": "2026-12-09T20:11:39+00:00",
+      "passo": 1,
+      "iter": 0
+    },
+    {
+      "ts": "2026-12-09T20:12:28+00:00",
+      "passo": 2,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-09T20:24:23+00:00",
+      "passo": 3,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-09T23:57:54+00:00",
+      "passo": 4,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T00:04:00+00:00",
+      "passo": 5,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T00:04:18+00:00",
+      "passo": 7,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-10T00:05:18+00:00",
+      "passo": 2,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T00:11:30+00:00",
+      "passo": 3,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T00:16:20+00:00",
+      "passo": 4,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T00:22:08+00:00",
+      "passo": 5,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-10T00:22:33+00:00",
+      "passo": 2,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T00:25:16+00:00",
+      "passo": 3,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T00:31:43+00:00",
+      "passo": 4,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T00:35:27+00:00",
+      "passo": 7,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T00:37:52+00:00",
+      "passo": 8,
+      "iter": 3
+    },
+    {
+      "ts": "2026-12-10T00:38:16+00:00",
+      "passo": 8,
+      "iter": 3,
+      "status": "concluido"
+    }
+  ],
+  "atualizado_em": "2026-12-10T00:38:16+00:00"
+}

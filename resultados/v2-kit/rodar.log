@@ -1,0 +1,46 @@
+== benchmark v2-kit | versão: /home/user/squad-benchmark/versoes/v2 | 2026-12-09T20:02:49+00:00
+Squad instalado em /home/user/squad-benchmark/workspaces/v2-kit
+  criados: 45 | mesclados/sobrescritos: 0 | mantidos: 0
+
+Próximos passos:
+  1. cd <projeto> && claude
+  2. /squad-init          -> detecta a stack e preenche .squad/project.md (revise!)
+  3. /regras <texto|arq>  -> ensina as regras de negócio
+  4. /squad <tarefa>      -> triagem P/M/G e ciclo do squad (branch squad/<run> com commit por iteração)
+     (ou: claude --agent lider  e descreva a tarefa)
+  5. /squad-retomar       -> continua um run interrompido
+  6. /qualidade           -> scorecard
+Dica: faça um commit antes do primeiro /squad para ativar os checkpoints git.
+
+-- passo regras (regras) 20:02:52
+   exit=0 dur=128s sessão=79da79f3
+-- passo respostas (respostas) 20:05:00
+   exit=0 dur=145s sessão=79da79f3
+-- passo squad (squad) 20:07:25
+   exit=1 dur=1091s sessão=79da79f3
+-- passo decisao-1 (decisao) 20:25:36
+   exit=1 dur=1s sessão=79da79f3
+-- passo decisao-2 (decisao) 20:25:37
+   exit=1 dur=2s sessão=79da79f3
+-- passo decisao-3 (decisao) 20:25:39
+   exit=1 dur=1s sessão=79da79f3
+== estado final: EM_ANDAMENTO
+· holdout…
+· build, testes, idempotência, injeção, mutações…
+· gates de infra…
+· gabarito, processo, escopo…
+Índice geral: 92.2/100  →  /home/user/squad-benchmark/resultados/v2-kit/metricas.md
+== pronto: /home/user/squad-benchmark/resultados/v2-kit/metricas.md
+   próximo: scripts/avaliar_qualitativo.sh v2-kit   e   python3 scripts/comparar.py <rotulo-a> v2-kit
+== benchmark v2-kit | versão: /home/user/squad-benchmark/versoes/v2 | 2026-12-09T23:54:11+00:00
+== retomando sessão 79da79f3 com: /squad-retomar | 2026-12-09T23:54:11+00:00
+-- passo retomada-1 (retomada) 23:54:11
+   exit=0 dur=2677s sessão=79da79f3
+== estado final: FINAL_APROVADO
+· holdout…
+· build, testes, idempotência, injeção, mutações…
+· gates de infra…
+· gabarito, processo, escopo…
+Índice geral: 99.5/100  →  /home/user/squad-benchmark/resultados/v2-kit/metricas.md
+== pronto: /home/user/squad-benchmark/resultados/v2-kit/metricas.md
+   próximo: scripts/avaliar_qualitativo.sh v2-kit   e   python3 scripts/comparar.py <rotulo-a> v2-kit

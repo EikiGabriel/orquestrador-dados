@@ -1,0 +1,51 @@
+{
+  "run": "20261209-193334-vendas-diarias-regras-seguranca",
+  "criado_em": "2026-12-09T19:33:34+00:00",
+  "status": "em_andamento",
+  "passo": 3,
+  "iter": 1,
+  "modo": "G",
+  "git": {
+    "ativo": true,
+    "base": "7bd22383f8632a37ab1a00bc4c0e7af24fe42a5d",
+    "branch": "squad/20261209-193334-vendas-diarias-regras-seguranca",
+    "branch_origem": "master",
+    "commits": [
+      {
+        "iter": 1,
+        "rotulo": "build",
+        "sha": "73f1de7d3c07b6f7361f0268bf9a6c5047bba641"
+      }
+    ]
+  },
+  "historico": [
+    {
+      "ts": "2026-12-09T19:34:07+00:00",
+      "passo": 0,
+      "modo": "G"
+    },
+    {
+      "ts": "2026-12-09T19:34:29+00:00",
+      "passo": 0,
+      "iter": 0
+    },
+    {
+      "ts": "2026-12-09T19:37:54+00:00",
+      "passo": 1,
+      "iter": 0
+    },
+    {
+      "ts": "2026-12-09T19:38:37+00:00",
+      "passo": 2,
+      "iter": 0
+    },
+    {
+      "ts": "2026-12-09T19:54:56+00:00",
+      "passo": 3,
+      "iter": 1,
+      "nota": "aguardando permissao para executar python (gates de dados)"
+    }
+  ],
+  "atualizado_em": "2026-12-09T19:54:56+00:00",
+  "nota": "aguardando permissao para executar python (gates de dados)"
+}

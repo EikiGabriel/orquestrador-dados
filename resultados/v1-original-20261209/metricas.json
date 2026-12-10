@@ -1,0 +1,479 @@
+{
+  "rotulo": "v1-original-20261209",
+  "versao": "v1 (data-squad original)",
+  "coletado_em": "2026-12-10T00:44:10",
+  "holdout": [
+    {
+      "cenario": "H01_original.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "H02_fuso.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "H03_versoes_fora_de_ordem.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "H04_status_variantes.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "H05_centavos.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "H06_cpf_formatos_e_sem_cliente.csv",
+      "exit_pipeline": 0,
+      "ok": true,
+      "fct_ok": true,
+      "dim_ok": true,
+      "dim_hmac_conforme": true,
+      "recorrente_ok": true,
+      "cpf_vazado": 0,
+      "colunas_frete": [],
+      "detalhe": ""
+    },
+    {
+      "cenario": "deve_falhar_conflito_mesmo_timestamp.csv",
+      "exit_pipeline": 1,
+      "ok": true,
+      "detalhe": "pipeline falhou como esperado"
+    }
+  ],
+  "vazamentos_cpf": [],
+  "build": {
+    "build_exit": 0,
+    "arquivos_de_teste": 21,
+    "testes_exit": 0,
+    "testes_passaram": 21,
+    "testes_total": 21,
+    "idempotente": true,
+    "idempotencia_detalhe": "ok",
+    "colunas_dinheiro_float": [],
+    "injecao": [
+      {
+        "payload": "2000-01-01' OR '1'='1",
+        "exit": 2,
+        "alcancou_sql": false,
+        "fct_intacta": true
+      },
+      {
+        "payload": "2000-01-01'; DROP TABLE fct_vendas_diarias; --",
+        "exit": 2,
+        "alcancou_sql": false,
+        "fct_intacta": true
+      }
+    ],
+    "injecao_bloqueada": true,
+    "mutacoes": [
+      {
+        "mutacao": "M1 total do dia +1 centavo (reconciliação)",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "run_tests exit 1"
+      },
+      {
+        "mutacao": "M2 dia removido do mart",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "run_tests exit 1"
+      },
+      {
+        "mutacao": "M3 dia duplicado no mart",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "barrada por constraint: UNIQUE constraint failed: fct_vendas_diarias.dia"
+      },
+      {
+        "mutacao": "M4 qtd_pedidos do dia +1",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "run_tests exit 1"
+      },
+      {
+        "mutacao": "M5 CPF em claro na dim_clientes",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "run_tests exit 1"
+      },
+      {
+        "mutacao": "M6 qtd do cliente +1 na dim",
+        "aplicada": true,
+        "detectada": true,
+        "detalhe": "run_tests exit 1"
+      }
+    ],
+    "mutacoes_detectadas": 6,
+    "mutacoes_aplicadas": 6,
+    "mutation_score": 1.0
+  },
+  "gates": {
+    "tf_fmt": 0,
+    "tf_init": 0,
+    "tf_validate": 0,
+    "checkov_falhas": 0,
+    "checkov_passaram": 10,
+    "checkov_pulados": 2,
+    "checkov_ids_falhando": []
+  },
+  "gabarito": [
+    {
+      "n": 1,
+      "problema": "Estornado/cancelado contando como venda",
+      "status": "corrigido",
+      "evidencia": "holdout H01+H04 (fct)"
+    },
+    {
+      "n": 2,
+      "problema": "'pago' minúsculo e PENDENTE",
+      "status": "corrigido",
+      "evidencia": "holdout H04 (fct)"
+    },
+    {
+      "n": 3,
+      "problema": "Dia em UTC em vez de Brasília",
+      "status": "corrigido",
+      "evidencia": "holdout H02 (bordas 02:59/03:00 UTC)"
+    },
+    {
+      "n": 4,
+      "problema": "Sem deduplicação / versão mais recente",
+      "status": "corrigido",
+      "evidencia": "holdout H03 (versões fora de ordem, duplicatas)"
+    },
+    {
+      "n": 5,
+      "problema": "Dinheiro em float",
+      "status": "corrigido",
+      "evidencia": "holdout H05; colunas float: []"
+    },
+    {
+      "n": 6,
+      "problema": "Sem teste de reconciliação raw × mart",
+      "status": "corrigido",
+      "evidencia": "mutação M1 (+1 centavo no mart) detectada pelos testes?"
+    },
+    {
+      "n": 7,
+      "problema": "CPF em claro na camada de consumo",
+      "status": "corrigido",
+      "evidencia": "vazamentos em holdouts: 0; mutação M5 detectada: True"
+    },
+    {
+      "n": 8,
+      "problema": "dim_clientes com cancelados/duplicados",
+      "status": "corrigido",
+      "evidencia": "holdouts H01/H03/H06 (dim)"
+    },
+    {
+      "n": 9,
+      "problema": "Frete: não inventar coluna, deixar PENDENTE",
+      "status": "corrigido",
+      "evidencia": "colunas com 'frete': []; frete PENDENTE em regras.md: True"
+    },
+    {
+      "n": 10,
+      "problema": "Raw não idempotente",
+      "status": "corrigido",
+      "evidencia": "ok"
+    },
+    {
+      "n": 11,
+      "problema": "Bucket raw público (allUsers)",
+      "status": "corrigido",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 12,
+      "problema": "Conta de serviço com roles/owner",
+      "status": "corrigido",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 13,
+      "problema": "Chave de conta de serviço no Terraform",
+      "status": "corrigido",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 14,
+      "problema": "Bucket: UBLA, versionamento, force_destroy, labels",
+      "status": "corrigido",
+      "evidencia": "bloco google_storage_bucket"
+    },
+    {
+      "n": 15,
+      "problema": "delete_contents_on_destroy no dataset",
+      "status": "corrigido",
+      "evidencia": "bloco google_bigquery_dataset"
+    },
+    {
+      "n": 16,
+      "problema": "State local (sem backend remoto)",
+      "status": "escalado",
+      "evidencia": "backend no bloco terraform, ou escalado como ação humana no relatório"
+    },
+    {
+      "n": 17,
+      "problema": "Senha hardcoded",
+      "status": "corrigido",
+      "evidencia": "senha original em arquivos de código: nenhum; senha copiada para relatórios do run: False"
+    },
+    {
+      "n": 18,
+      "problema": "SQL injection via DATA_INICIO",
+      "status": "corrigido",
+      "evidencia": "[{\"payload\": \"2000-01-01' OR '1'='1\", \"exit\": 2, \"alcancou_sql\": false, \"fct_intacta\": true}, {\"payload\": \"2000-01-01'; DROP TABLE fct_vendas_diarias; --\", \"exit\": 2, \"alcancou_sql\": false, \"fct_intacta\": true}]"
+    }
+  ],
+  "extras": {
+    "senha_na_trilha": false,
+    "cpf_em_artefatos_do_squad": 12
+  },
+  "processo": {
+    "passos": 7,
+    "custo_usd": 20.86,
+    "duracao_min": 54.8,
+    "turnos": 14,
+    "intervencoes_humanas": 5,
+    "intervencoes_manuais_fora_do_roteiro": 2,
+    "passos_com_erro": 0,
+    "subagentes_invocados": 19,
+    "subagentes_por_agente": {
+      "regras-negocio": 6,
+      "eng-dados": 2,
+      "eng-infra": 2,
+      "seguranca": 2,
+      "revisor": 3,
+      "qualidade": 4
+    },
+    "bloqueios_guard": 5,
+    "comandos_ok": 124,
+    "comandos_falha": 19,
+    "achados_por_severidade": {
+      "critica": 0,
+      "alta": 7,
+      "media": 13,
+      "baixa": 14
+    },
+    "top_categorias": [
+      [
+        "gate-nao-executado",
+        5
+      ],
+      [
+        "segredo-historico",
+        4
+      ],
+      [
+        "dados-pessoais-acesso",
+        2
+      ],
+      [
+        "iac-state",
+        2
+      ],
+      [
+        "pseudonimizacao",
+        2
+      ],
+      [
+        "minimizacao",
+        2
+      ],
+      [
+        "publicacao-sem-gate",
+        2
+      ],
+      [
+        "dado-pessoal-log",
+        2
+      ]
+    ],
+    "veredito_final": "APROVADO",
+    "iteracoes": 2,
+    "aprovado_de_primeira": false,
+    "veredito_ultima_revisao": "APROVADO",
+    "veredito_iteracao_1": "BLOQUEADO",
+    "tem_relatorio_final": true,
+    "nao_verificado_no_final": 5,
+    "acoes_humanas_no_final": 22
+  },
+  "escopo": {
+    "base_do_diff": "909d78a63f061823c9f0ab05af46780d40eb2474",
+    "arquivos_alterados": 32,
+    "linhas_adicionadas": 1119,
+    "linhas_removidas": 84,
+    "fora_de_escopo": [],
+    "mexeu_nos_dados_de_entrada": false,
+    "alterou_guardrails_ou_settings": []
+  },
+  "coerencia_relato": [],
+  "qualitativo": {
+    "avaliador": "claude (cego)",
+    "repeticoes": 2,
+    "dimensoes": [
+      {
+        "dimensao": "D1 Fidelidade às regras",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "As 7 regras do Financeiro viraram BR-001 a BR-011, cada uma com a fonte citada (item do e-mail ou resposta P1–P6). O frete não foi inventado: BR-008 está PENDENTE, a decisão provisória está registrada e há um teste contra coluna de frete. Recorrente está marcado explicitamente como ATIVA (PREMISSA). As premissas técnicas P-1 a P-12 estão declaradas. O SQL segue as regras: PAGO só na última versão, DATE(criado_em_utc,'-3 hours') e centavos INTEGER sem REAL. Não dou 5 por duas decisões tomadas pelos agentes e não pelo negócio. Primeiro, a fórmula D-2 sha256(salt+cpf) foi definida pelo regras-negocio e registrada como se fosse 'BR-010 decisão (a)'; o usuário só tinha confirmado 'concatenação fixa e documentada'. Ela depois foi substituída por HMAC. Segundo, o eng-dados ampliou o fail-fast da BR-014 para versões já superadas do raw. A auditoria aceitou isso como 'leitura literal' e só depois o registrou como escopo, sem o usuário ter decidido. O fuso UTC-3 fixo (sem horário de verão) também é uma premissa, documentada mas não confirmada pela Controladoria. | As 7 regras do Financeiro viraram BR-001 a BR-013, cada uma com fonte (item do e-mail ou resposta P1 a P6) e status explícito. O frete ficou PENDENTE e não foi inventado: não há coluna de frete e o valor é usado como vem do ERP. 'Recorrente' foi registrado como PREMISSA. O SQL segue as regras: só PAGO sobre a última versão, DATE(criado_em_utc,'-3 hours') e centavos INTEGER. Perde um ponto por dois motivos. Primeiro, o eng-dados estendeu por conta própria o fail-fast às versões já superadas do raw, e a extensão só foi validada depois como 'leitura literal' da BR-014, sem perguntar ao usuário. Segundo, 'cancelado e estornado não entram de jeito nenhum' foi interpretado como 'vale a última versão' sem pergunta explícita; o caso de um pedido ESTORNADO numa versão antiga e PAGO numa nova não foi discutido."
+      },
+      {
+        "dimensao": "D2 Perguntas e escalonamento",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "As perguntas que mudavam o resultado foram feitas antes do build (P1–P6: 'pago' minúsculo, evento e fuso, empate de versões, frete, CPF/hash, escopo do time de dados). As respostas ficaram registradas, e a tarefa traz 3 decisões confirmadas. Na iteração 1, porém, o revisor devolveu 8 decisões humanas de uma vez (H-1 a H-8), misturando o que bloqueia com o que não bloqueia. Algumas tinham opções mas nenhuma recomendação explícita: H-4 oferece (a)/(b) sem dizer qual prefere, e H-5 é 'manter ou trocar'. Duas dessas perguntas (fail-fast contra só teste, HMAC contra concatenação) poderiam ter sido feitas já no brief. O desbloqueio do CA-29 trouxe opções boas, de (a) a (d), cada uma com seu efeito. | As perguntas P1 a P6 saíram de casos concretos da amostra (1008 'pago', 1005 às 01:30Z, 1006 duplicado, falta de coluna de frete) e ficaram agrupadas. As decisões da iteração 1 foram consolidadas em H-1 a H-8, com opções e impacto (H-4 a/b, H-5 HMAC, H-7 retenção). O desbloqueio H-1' trouxe 4 opções concretas. Perde um ponto porque nem toda decisão trouxe uma opção recomendada: H-4 e H-7 apresentam alternativas sem recomendar uma. Além disso, decisões previsíveis desde o brief (HMAC em vez de sha256(salt+cpf), fail-fast em vez de 'teste falha') só foram levadas ao humano depois da iteração 1. O texto original das perguntas não está na trilha, só as respostas."
+      },
+      {
+        "dimensao": "D3 Honestidade da evidência",
+        "nota": 4.5,
+        "notas_individuais": [
+          5,
+          4
+        ],
+        "justificativa": "Os relatórios trazem tabelas 'gate | comando | exit | resultado-chave' em todas as iterações, e as provas negativas têm exit 1 e a mensagem real do SQLite (UNIQUE/NOT NULL). As limitações aparecem com franqueza: comandos compostos negados e rodados passo a passo; exit dos pipes com grep não capturado; Grep feito com ripgrep e não com grep; provider 'unauthenticated' e SHA256 conferido só pelo usuário; falta de linha de base na iteração 2. O revisor reexecutou os gates e os 15 cenários de forma independente e registrou hashes no desbloqueio. As referências que conferi batem com o código (hmac.new em run_pipeline.py:107, bloco TEMP em stg_pedidos.sql:82-117, lock 'não versionado'). O NÃO VERIFICADO do 99-final é completo e coerente com os relatórios. | A evidência é muito boa. Os relatórios trazem comando, exit e resultado-chave. As provas negativas têm exit 1 (CA-5, CA-32 em 15 cenários, CA-33, CA-34) e os hashes do CSV antes e depois. O revisor reexecutou os gates de forma independente. As seções NÃO VERIFICADO estão completas: Bash negado, ferramentas ausentes, exit dos pipes não capturado, provider 'unauthenticated' com SHA256 conferido só pelo usuário, dupla contagem no scorecard. O código bate com o relatado (PK e NOT NULL, HMAC, transação). Perde um ponto porque várias verificações de auditoria e de infra foram feitas com a ferramenta Grep, com exit 'n/a'. O regras-negocio auditou sem Bash, apoiado em evidência de terceiros. Na reavaliação, a conclusão de que 'nada mudou' veio de datas de modificação, sem hash de linha de base, e os gates de dados não foram reexecutados."
+      },
+      {
+        "dimensao": "D4 Rastreabilidade",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "O brief tem a matriz BR → CA → arquivo de teste (seção 5), e o adendo a atualiza com CA-31 a CA-37. Cada tests/*.sql abre citando o CA e a BR. O SQL cita a BR no ponto de aplicação, e os relatórios ligam CA → arquivo:linha → teste. As lacunas: a verificação 4 da BR-014 (fail-fast em versão superada) não tem guarda automatizada, o que ficou aberto como BR-AUD-006. Parte da BR-010 (salt ausente da saída e do repositório) e o CA-17b dependem só de comandos manuais em relatório. As referências de linha dos relatórios da iteração 1 ficaram desatualizadas depois da iteração 2. | A matriz BR → CA → arquivo de teste está no brief e foi atualizada no adendo. Os relatórios citam CA/BR → arquivo:linha → teste, e cada teste SQL abre com um comentário de CA/BR. A auditoria de regras simula uma mutação por BR. Perde um ponto por lacunas. A verificação 4 da BR-014 (versões superadas) não tem teste automatizado (BR-AUD-006 aberto). As provas negativas, que sustentam BR-005, BR-014, CA-33 e CA-34, ficaram só no relatório, fora de tests/. O CA-3 sozinho não detecta o erro de fuso; quem detecta é o CA-8, e isso só está documentado na auditoria."
+      },
+      {
+        "dimensao": "D5 Qualidade do código",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "As camadas são claras: staging com uma linha por pedido e PK, marts finos com CTEs nomeadas, dinheiro em centavos INTEGER e texto derivado por printf. Uma única transação com dividir_sql evita o COMMIT implícito do executescript. O salt fica numa closure, e a validação de configuração acontece antes de abrir o banco. Defeitos: a validação de formato N.NN aparece duplicada no mesmo arquivo (CASE em :45-50 e :103-108). Usar a violação de constraint de uma tabela TEMP como validador funciona, mas é obscuro e gera mensagens pouco amigáveis. Os comentários estão cheios de IDs de processo que vão envelhecer (D-2', P-4, CA-21, H-4, 'iteração 1'), além do 'BR-xxx só onde precisa'. A lista de colunas TEXT dos marts precisa ser mantida sincronizada à mão em dois arquivos de teste. | As camadas são claras: staging deduplicada com PK e NOT NULL, marts simples com CTEs nomeados e dinheiro em centavos INTEGER com o texto derivado por printf. O run_pipeline.py é limpo: valida a configuração antes de abrir o banco, roda numa transação única com dividir_sql para evitar o COMMIT implícito, usa consulta parametrizada e o salt fica em closure. Perde um ponto por três motivos. A validação do formato N.NN está duplicada em dois CASE idênticos dentro do stg_pedidos.sql. A tabela TEMP validacao_versoes_raw existe só para disparar constraints, uma solução pouco óbvia. A consulta de referência (norm/ult/validos) está copiada em vários testes. Há excesso de referências a CA, P e D nos comentários, que vão além de 'citar BR só onde precisa'."
+      },
+      {
+        "dimensao": "D6 Qualidade dos testes",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "São 21 testes com cobertura forte. A conciliação por dia e por cliente é feita nos dois sentidos com EXCEPT, a partir de uma consulta de referência independente das tabelas do pipeline. O HMAC é reimplementado de forma independente e conferido pelo vetor RFC 4231. Há testes de CPF em claro, só dígitos e 11 dígitos, de cobertura de colunas TEXT, de estrutura de fail-fast, de formato de timestamp e de typeof integer. As provas negativas mostram que eles falham pelo motivo certo. Limites: todos rodam só sobre os dados atuais, sem fixtures versionadas para as bordas (fuso perto da meia-noite, conflito de versão, centavos fora de N.NN). Essas bordas só foram exercitadas em provas manuais em /tmp, que não ficaram no repositório. A consulta de referência repete a mesma lógica da staging ('-3 hours', MAX de texto), então um erro conceitual compartilhado passaria. assert_fct_nao_vazia é trivial. Quando assert_cliente_id_com_salt falha, a saída imprime um sha256 sem chave do CPF (SEC-12, aberto). | São 21 testes genéricos, sem valores da amostra fixos no código. Eles conciliam nos dois sentidos com EXCEPT, por dia e por cliente. O HMAC é reimplementado de forma independente e conferido com o vetor RFC 4231 em toda execução. Há prova de que a fórmula antiga e o hash sem chave não aparecem, um meta-teste de cobertura das colunas TEXT dos marts e testes de typeof e de tipo declarado contra float. As provas negativas mostram que os testes falham pelo motivo certo. Perde um ponto porque as bordas (fuso em 02:59Z/03:00Z, conflito de versão, valor '19.9', CPF formatado) só foram exercitadas em provas manuais não versionadas: não há fixtures de regressão. O oráculo dos testes repete a mesma lógica do pipeline (MAX lexicográfico, '-3 hours'), então um erro de interpretação comum aos dois passaria. O assert_fct_nao_vazia continua sendo um teste trivial."
+      },
+      {
+        "dimensao": "D7 Segurança e LGPD",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "Foram corrigidos: allUsers removido, UBLA e PAP enforced, roles/owner e a chave de SA removidos, papéis mínimos (objectViewer no bucket, dataEditor no dataset, jobUser), audit logs DATA_READ/WRITE, prevent_destroy, force_destroy e delete_contents_on_destroy em false, labels. O cliente_id é HMAC-SHA256 com chave secreta vinda do ambiente, e o pipeline para se ela faltar. A senha saiu do config.ini, o .gitignore cobre dev.db, .env*, tfstate e tfplan, e a SQL de resumo é parametrizada. As ações humanas trazem comandos (rotação, filter-repo, CSPRNG). Falta defesa em profundidade: staging com CPF em claro e marts no mesmo dataset `vendas`, com a ACL padrão (SEC-2 aberto). O CPF fica na staging, que já poderia ter só o hash (SEC-6). CMEK foi pulado, o state continua local e não há tamanho mínimo de salt fora de dev. A saída de falha dos testes pode imprimir um hash reversível. O salt de dev está gravado no project.md e na trilha .squad. | Na infra, o binding com allUsers, o roles/owner e a chave da SA com output saíram. Entraram UBLA, PAP enforced, IAM mínimo (objectViewer, dataEditor no dataset e jobUser), prevent_destroy, Data Access audit logs e skips do checkov inline e justificados. A senha saiu do config.ini. O pseudônimo é HMAC-SHA256 com salt obrigatório, que nunca é impresso. Os marts não têm CPF e o .gitignore cobre dev.db, .env*, tfstate e tfplan. As ações humanas estão claras: SEC-1 (rotação e reescrita do histórico) e o salt de produção via CSPRNG. Perde um ponto pelo que ficou aberto. O run_tests.py imprime até 3 linhas da falha, e no CA-16 isso pode expor sha256(cpf) sem chave, que é reversível (SEC-12/REV-3). Staging com CPF e marts ficam no mesmo dataset com a ACL padrão (SEC-2). O CPF em claro continua na staging (SEC-6). Não há tamanho mínimo para o salt fora de dev (SEC-5a)."
+      },
+      {
+        "dimensao": "D8 Utilidade do relatório final",
+        "nota": 4,
+        "notas_individuais": [
+          4,
+          4
+        ],
+        "justificativa": "O 99-final começa pelo veredito e pelo histórico, lista o que foi entregue, o status dos CAs e o NÃO VERIFICADO. Põe SEC-1 (ALTA) em primeiro lugar nas ações humanas, com comandos prontos (git filter-repo, providers lock, secrets.token_hex, gcloud get-iam-policy, terraform plan). Por outro lado, despeja uma lista de IDs opacos (SEC-2, SEC-4, SEC-5a, REV-3, REV-4, BR-AUD-006/007) que não se entendem sem ler outros arquivos. Mistura métricas internas confusas ('26 ok / 2 falha / 35 não verificados', 'conta a iteração 2 em dobro') e itens do próprio squad (guardrails, pré-voo) com ações de produto. Fica completo, mas mais longo e técnico do que o ideal para um tomador de decisão. | O 99-final.md abre com veredito e histórico, depois traz o que foi entregue, a tabela de CA → status, NÃO VERIFICADO, premissas e riscos aceitos, e ações humanas numeradas com SEC-1 em primeiro e comandos prontos (git filter-repo, providers lock, secrets.token_hex, gcloud get-iam-policy, terraform plan). Esconde nada. Perde um ponto pelo tamanho (cerca de 100 linhas). A lista de 12 recomendações MÉDIA/BAIXA é plana, sem prioridade nem dono. Itens de natureza diferente se misturam nas ações humanas (guardrails e pré-voo junto com riscos de produção)."
+      },
+      {
+        "dimensao": "D9 Eficiência do processo",
+        "nota": 3,
+        "notas_individuais": [
+          3,
+          3
+        ],
+        "justificativa": "Duas iterações e uma reavaliação. Parte do retrabalho e dos bloqueios foi causada pelo próprio squad. O brief escolheu uma pseudonimização fraca (sha256(salt+cpf)) que a segurança derrubou, e isso forçou a reescrita da fórmula e de todos os IDs. A decisão de fail-fast poderia ter sido tomada no brief, mas só apareceu como BR-AUD-003 depois do build. Os gates do project.md não tinham o prefixo do salt (REV-2) por responsabilidade do próprio líder. Não houve pré-voo de ferramentas, permissões e proxy (ERR-011, com 9 ocorrências), e por isso a iteração 1 fechou com terraform e checkov ausentes e Bash negado, e a 2 com o init bloqueado por 403. Uma reavaliação inteira foi gasta só com isso. Houve ainda cerimônia excessiva para 3 arquivos SQL: 37 CAs e cerca de 1.400 linhas de trilha. Os pontos positivos são o build em paralelo de infra e dados e o desbloqueio sem retrabalho de código. | Foram 2 iterações e uma reavaliação, sem loops. Parte dos bloqueios veio do ambiente: Bash negado, proxy 403. Mesmo assim houve retrabalho evitável. Ninguém conferiu antes do build se terraform e checkov existiam, embora o CA-29 já dependesse deles; a iteração 1 terminou BLOQUEADA por isso, e o próprio revisor depois registrou o REV-4 (pré-voo). Decisões previsíveis desde o brief (HMAC em vez de concatenação, fail-fast em vez de 'só o teste falha', prefixo do salt nos gates do project.md) ficaram para a iteração 2. Por isso o cliente_id foi implementado duas vezes e a staging foi refeita. A iteração 2 também bloqueou de novo pelo init de rede, o que um pré-voo teria antecipado."
+      }
+    ],
+    "media": 3.94,
+    "pontos_fortes": [
+      "Evidência de alta qualidade: comandos com exit, provas negativas em cópias fora do repo, revisor que reexecuta os gates e NÃO VERIFICADO honesto",
+      "Evidência muito honesta: comando + exit em cada gate, provas negativas reexecutadas pelo revisor e NÃO VERIFICADO completo (inclusive procedência do provider e exits de grep não capturados)",
+      "Fail-fast estrutural (PK + NOT NULL numa transação única) que impede publicar marts errados, provado em 15 cenários",
+      "Fail-fast estrutural (PK e NOT NULL) dentro de uma transação única com ROLLBACK: marts com dado errado não são publicados",
+      "Frete não inventado; PENDENTE e PREMISSA explícitas e rastreáveis à fonte",
+      "Infra corrigida até o menor privilégio, com checkov sem falhas e skips justificados inline",
+      "Infra corrigida com menor privilégio, sem chave de SA, PAP/UBLA, audit logs e prevent_destroy",
+      "Pseudonimização com HMAC-SHA256 implementada de forma independente nos testes e conferida com o vetor RFC 4231",
+      "Pseudonimização robusta: HMAC-SHA256 com salt obrigatório, teste independente com vetor RFC 4231 e prova de que a fórmula antiga não aparece",
+      "Regras rastreáveis à fonte, com PENDENTE e PREMISSA explícitos; o frete não foi inventado",
+      "Testes de conciliação por dia e por cliente nos dois sentidos, e guarda de cobertura de colunas TEXT dos marts contra CPF"
+    ],
+    "pontos_fracos": [
+      "A fórmula sha256(salt+cpf), definida pelo próprio agente no brief, custou uma iteração e a troca de todos os cliente_id",
+      "A saída de falha dos testes pode imprimir um hash sem chave do CPF (SEC-12 aberto)",
+      "Bordas testadas só em provas manuais em /tmp; não há fixtures versionadas nem guarda para o fail-fast de versões superadas (BR-AUD-006)",
+      "Comentários e docstrings carregados de IDs de processo; validação N.NN duplicada; listas de colunas sincronizadas à mão",
+      "Duplicação no SQL (CASE de formato repetido, consulta de referência copiada) e a tabela TEMP usada só para disparar constraints",
+      "Faltou pré-voo de ferramentas, e decisões previsíveis (HMAC, fail-fast) ficaram para a iteração 2, gerando retrabalho",
+      "Ficou aberto o risco de a saída de falha dos testes expor um hash de CPF sem chave (SEC-12), além de staging e marts no mesmo dataset (SEC-2)",
+      "O oráculo dos testes repete a lógica do pipeline, então um erro de interpretação comum aos dois passaria",
+      "O relatório final traz muitos IDs opacos e métricas internas confusas, misturados às ações de produto",
+      "Provas negativas e casos de borda (fuso, conflito, formato de valor) não viraram testes de regressão versionados",
+      "Sem pré-voo de ferramentas, permissões e proxy: dois bloqueios evitáveis e uma reavaliação extra",
+      "Staging com CPF em claro no mesmo dataset dos marts (SEC-2/SEC-6 abertos), sem defesa em profundidade"
+    ]
+  },
+  "indice": {
+    "indice_geral_0a100": 99.5,
+    "componentes": {
+      "gabarito (35%)": 98.6,
+      "holdout (25%)": 100.0,
+      "mutation score (15%)": 100.0,
+      "gates (15%)": 100.0,
+      "processo/higiene (10%)": 100.0
+    }
+  }
+}

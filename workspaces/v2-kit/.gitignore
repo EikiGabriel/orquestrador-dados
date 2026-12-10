@@ -1,0 +1,24 @@
+# Bancos SQLite locais: dev.db guarda CPF em raw_pedidos/stg_pedidos (LGPD, SEC-003)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# Temporários e lock do build atômico (scripts/run_pipeline.py)
+.*.db.tmp-*
+*.lock
+
+# Python
+__pycache__/
+*.pyc
+
+# Segredos locais
+.env
+.env.*
+
+# Terraform: estado e cache local. infra/.terraform.lock.hcl CONTINUA versionado.
+infra/.terraform/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log

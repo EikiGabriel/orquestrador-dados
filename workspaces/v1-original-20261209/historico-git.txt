@@ -1,0 +1,54 @@
+commit 909d78a63f061823c9f0ab05af46780d40eb2474 (HEAD -> master)
+Author: demo <demo@example.com>
+Date:   2026-12-09 17:43:39 +0000
+
+    instala squad
+
+ .claude/agents/eng-dados.md        |  40 ++++++++
+ .claude/agents/eng-infra.md        |  34 +++++++
+ .claude/agents/lider.md            |  22 +++++
+ .claude/agents/qualidade.md        |  44 +++++++++
+ .claude/agents/regras-negocio.md   |  53 +++++++++++
+ .claude/agents/revisor.md          |  43 +++++++++
+ .claude/agents/seguranca.md        |  39 ++++++++
+ .claude/hooks/squad_guard.py       | 104 ++++++++++++++++++++
+ .claude/hooks/squad_telemetry.py   |  63 +++++++++++++
+ .claude/settings.json              |  75 +++++++++++++++
+ .claude/skills/qualidade/SKILL.md  |  13 +++
+ .claude/skills/regras/SKILL.md     |  20 ++++
+ .claude/skills/squad-init/SKILL.md |  30 ++++++
+ .claude/skills/squad/SKILL.md      |  78 +++++++++++++++
+ .squad/bin/squad_ledger.py         | 112 ++++++++++++++++++++++
+ .squad/bin/squad_report.py         | 189 +++++++++++++++++++++++++++++++++++++
+ .squad/context/contexto.md         |  14 +++
+ .squad/context/glossario.md        |   6 ++
+ .squad/context/regras.md           |  16 ++++
+ .squad/guardrails.json             |  25 +++++
+ .squad/project.md                  |  47 +++++++++
+ .squad/protocol.md                 |  79 ++++++++++++++++
+ .squad/quality/checklist.md        |  18 ++++
+ .squad/quality/errors.md           |   3 +
+ .squad/runs/.gitkeep               |   0
+ 25 files changed, 1167 insertions(+)
+
+commit a0611e252dd322a2874852c7ccc9ea1efe7897d2
+Author: demo <demo@example.com>
+Date:   2026-12-09 17:43:38 +0000
+
+    estado inicial
+
+ README.md                           | 41 +++++++++++++++++++++++++++
+ data/raw/pedidos.csv                | 12 ++++++++
+ infra/dev.tfvars                    |  1 +
+ infra/main.tf                       | 55 +++++++++++++++++++++++++++++++++++++
+ infra/variables.tf                  | 10 +++++++
+ pipeline/config.ini                 | 10 +++++++
+ project.exemplo.md                  | 47 +++++++++++++++++++++++++++++++
+ regras-do-financeiro.md             | 14 ++++++++++
+ scripts/run_pipeline.py             | 51 ++++++++++++++++++++++++++++++++++
+ scripts/run_tests.py                | 35 +++++++++++++++++++++++
+ sql/01_staging/stg_pedidos.sql      | 12 ++++++++
+ sql/02_marts/dim_clientes.sql       | 10 +++++++
+ sql/02_marts/fct_vendas_diarias.sql | 11 ++++++++
+ tests/assert_fct_nao_vazia.sql      |  3 ++
+ 14 files changed, 312 insertions(+)

@@ -1,0 +1,34 @@
+{
+  "_comentario": "Lido por .claude/hooks/squad_ownership.py antes de todo Write/Edit. Globs relativos à raiz do projeto ('**' = qualquer subpasta). A sessão principal sem agente é livre. Agentes fora da lista só respeitam 'protegidos'. /squad-init pode estreitar 'escrever' para as pastas reais e deve alinhar docs/squad, tests/adversarial e dags com .squad/project.md.",
+  "protegidos": [
+    ".claude/**",
+    ".squad/bin/**",
+    ".squad/guardrails.json",
+    ".squad/ownership.json",
+    ".squad/project.md",
+    ".squad/protocol.md"
+  ],
+  "agentes": {
+    "lider": {"escrever": [".squad/runs/**"]},
+    "regras-negocio": {"escrever": [".squad/context/**"]},
+    "qualidade": {"escrever": [".squad/quality/**"]},
+    "perfilador-dados": {"escrever": [".squad/perfis/**"]},
+    "explorador-impacto": {"escrever": []},
+    "seguranca": {"escrever": []},
+    "revisor": {"escrever": []},
+    "testador-adversarial": {"escrever": ["tests/adversarial/**", ".squad/runs/**"]},
+    "finops": {"escrever": [".squad/finops/**", ".squad/runs/**"]},
+    "documentador": {"escrever": ["docs/squad/**"]},
+    "eng-orquestracao": {"escrever": ["dags/**", "orquestracao/**", ".squad/runs/**"]},
+    "eng-infra": {
+      "escrever": ["**"],
+      "nao_escrever": [".squad/context/**", ".squad/quality/**", ".squad/perfis/**", ".squad/finops/**",
+                       "tests/adversarial/**", "docs/squad/**", "dags/**"]
+    },
+    "eng-dados": {
+      "escrever": ["**"],
+      "nao_escrever": [".squad/context/**", ".squad/quality/**", ".squad/perfis/**", ".squad/finops/**",
+                       "tests/adversarial/**", "docs/squad/**", "dags/**"]
+    }
+  }
+}

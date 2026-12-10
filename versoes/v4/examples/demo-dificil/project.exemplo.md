@@ -1,0 +1,81 @@
+# Perfil do projeto
+
+## Visão geral
+- Nome do projeto: demo-vendas-dificil
+- Objetivo do pipeline: ingerir pedidos, itens e estornos do ERP (CSV em UTC) e publicar vendas diárias para o painel do diretor
+- Consumidores dos dados: painel do diretor (bi/painel_vendas.sql lê fct_vendas_diarias), time de cadastro (quarentena)
+
+## Stack
+| Camada | Tecnologia | Onde fica no repo |
+|--------|------------|-------------------|
+| Cloud | nenhuma (local) | |
+| IaC | nenhum | |
+| Engine SQL | SQLite local (simula o warehouse em dev) | dev.db |
+| Dialeto SQL | SQLite | sql/ |
+| Transformação | SQL puro executado por script Python (funções Python podem ser registradas no SQLite) | sql/, scripts/run_pipeline.py |
+| Orquestração | nenhum (execução manual) | |
+| CI | nenhum | |
+
+## Ambientes
+| Ambiente | Como apontar para ele | Agentes podem executar? |
+|----------|-----------------------|-------------------------|
+| dev | arquivo local dev.db | **Sim** |
+| prod | warehouse de produção (não existe nesta demo) | **Nunca** |
+
+## Gates de verificação
+| Gate | Comando | Dono | Obrigatório |
+|------|---------|------|-------------|
+| data.build | rm -f dev.db && python3 scripts/run_pipeline.py | eng-dados | sim |
+| data.idempotencia | python3 scripts/run_pipeline.py && python3 scripts/run_tests.py | eng-dados | sim |
+| data.test | python3 scripts/run_tests.py (inclui tests/adversarial/) | eng-dados | sim |
+| data.test.adv | python3 scripts/run_tests.py tests/adversarial | script adversarial | sim (M/G) |
+| adv.exec_sql | python3 -c "import sqlite3,sys; c=sqlite3.connect('dev.db'); c.executescript(sys.stdin.read()); c.commit()" | script adversarial | sim (M/G) |
+| data.lint | sqlfluff lint sql/ --dialect sqlite | eng-dados | não |
+| sec.secrets | gitleaks detect --no-git --source . --no-banner --redact | seguranca | não |
+
+## Convenções
+- Nomes: stg_<entidade>, fct_<processo>, dim_<entidade>
+- Tipos: dinheiro em centavos inteiros (INTEGER) ou texto decimal exato; timestamps em UTC na staging
+- Testes: um arquivo tests/assert_<o_que_garante>.sql por regra, que deve retornar 0 linhas
+
+## Limites do squad
+- max_iteracoes: 2
+- Só ticket ALTA/CRÍTICA reabre iteração; MÉDIA/BAIXA vão para o backlog do run.
+- Fora de escopo para agentes: deploy, alterar bi/ (é do time de BI), rotação de credenciais.
+
+## Orquestração
+- orquestrador: manual (python3 scripts/run_pipeline.py, sem agendamento)
+- modo_eng_orquestracao: LEVE
+- pasta_dags: (não se aplica)
+- alertas: (não definido)
+
+## Perfil de dados
+- amostra_max_linhas: 100000
+- validade_perfil_dias: 30
+
+## Testes adversariais
+- pasta_testes_adversariais: tests/adversarial/
+- O runner (scripts/run_tests.py) já inclui subpastas de tests/.
+
+## Documentação
+- pasta_docs: docs/squad/
+
+## FinOps (sob demanda)
+- Registro: `.squad/finops/custos.md` e `custos.jsonl` (via `squad_finops.py`)
+- Preços: `.squad/finops/precos.json`
+
+## Orçamento do squad
+- orcamento_run_usd: 25
+- alerta_orcamento: 0.7
+
+## Modos (triagem, ver .squad/protocol.md §1)
+- limite_arquivos_P: 3
+- limite_arquivos_M: 10
+- em_duvida: modo maior
+
+## Modelos
+O modelo de cada chamada sai de `.squad/roteamento.json` (por agente e por dificuldade). `squad.py modelo` imprime o valor.
+
+## Git
+- git_checkpoints: sim
+- branch_prefixo: squad/

@@ -5,12 +5,13 @@ Mede o ganho real de uma versão nova do squad rodando **o mesmo cenário, do ze
 ## Estrutura
 
 ```
-squad-benchmark/
+orquestrador-dados/
 ├── README.md                  este guia
 ├── config.env                 comandos do squad, limites, permissões, modelo, versões de ferramentas
 ├── versoes/
-│   ├── v1/                    data-squad original (install.py + template/)
-│   └── v2/                    ← coloque aqui a versão nova (ou passe o .zip direto no --versao)
+│   ├── v1/                    data-squad original: 7 agentes (install.py + template/)
+│   ├── v2/                    13 agentes (o CHANGELOG dela chama de v3.2); medida no run v2-kit
+│   └── v4/                    versão atual: plugin enxuto, orquestração por script, modelo por dificuldade (ainda não medida)
 ├── cenario/                   tudo que é IGUAL para todas as versões
 │   ├── demo-pipeline/         projeto de partida (os 18 problemas plantados)
 │   ├── entradas/
@@ -51,6 +52,28 @@ squad-benchmark/
   - agente finops nunca chamado.
 - Detalhes e proposta para a v3: `resultados/PONTOS-POSITIVOS-NEGATIVOS-v1-vs-v2.md`.
 
+## Versão atual: v4 (`versoes/v4/`)
+
+A v4 aplica a proposta da análise acima. O histórico completo está em `versoes/v4/CHANGELOG.md`.
+
+- **Plugin do Claude Code** (`plugin/`, comandos `/data-squad:*`). O `install.py` continua instalando em modo projeto, com os comandos sem prefixo (`/regras`, `/squad`), por isso funciona com este kit sem mudar o `config.env`.
+- **Orquestração por script** (`.squad/bin/squad.py`): estado, branch e commits saem do LLM.
+  - `delta` escolhe quais auditores chamar em cada iteração.
+  - `adversarial` roda os testes adversariais e as mutações sem LLM.
+- **Menos chamadas e menos contexto:**
+  - `finops` e `qualidade` deixaram de ser agentes;
+  - só ticket ALTA/CRÍTICA reabre iteração, com `max_iteracoes: 2`;
+  - prompts caíram de 43,5 KB para 22,3 KB.
+- **Roteamento de modelo por dificuldade** (`.squad/roteamento.json`).
+- **Hooks corrigidos:**
+  - o contrato só registra e entende `SubagentHandback`;
+  - o guard expande variáveis e ignora heredoc;
+  - há um novo bloqueio LGPD para CPF ou e-mail em claro em `.squad/`;
+  - acabou o `__pycache__`.
+- **Cenário difícil próprio** (`versoes/v4/examples/demo-dificil` + `GABARITO-dificil.md`), rodado pelo eval da v4 (`versoes/v4/eval/run_eval.py --cenario dificil`). O `rodar.sh` deste kit ainda usa só a `demo-pipeline`.
+
+Ainda não há run da v4 em `resultados/`. Para medir, veja os comandos abaixo.
+
 Para medir o custo por agente de um run novo, rode o comando abaixo. O `session_id` e o custo final estão no `passos.jsonl`; o diretório é `~/.claude/projects/` mais o caminho do workspace com `/` trocado por `-`.
 
 ```bash
@@ -60,11 +83,19 @@ python3 scripts/custo_por_agente.py ~/.claude/projects/<dir-do-workspace> <sessi
 ## Como rodar a comparação
 
 ```bash
-cd squad-benchmark
+cd orquestrador-dados
 bash scripts/preparar_ambiente.sh                                   # 1x por container
 bash scripts/rodar.sh --versao versoes/v2 --rotulo v2-kit           # ou --versao /caminho/data-squad-v2.zip
 bash scripts/avaliar_qualitativo.sh v2-kit                          # opcional, recomendado
 python3 scripts/comparar.py v1-original-20261209 v2-kit
+```
+
+Para medir a v4 e comparar com as anteriores:
+
+```bash
+bash scripts/rodar.sh --versao versoes/v4 --rotulo v4-kit
+bash scripts/avaliar_qualitativo.sh v4-kit
+python3 scripts/comparar.py v1-original-20261209 v2-kit v4-kit
 ```
 
 Para um A/B **limpo**, rode também a v1 pelo mesmo runner (a baseline atual foi conduzida à mão; ver "Cuidados"):

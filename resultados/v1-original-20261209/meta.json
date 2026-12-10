@@ -1,0 +1,11 @@
+{
+  "versao": "v1 (data-squad original)",
+  "rotulo": "v1-original-20261209",
+  "data": "2026-12-09",
+  "observacoes": [
+    "Run conduzido à mão (não pelo rodar.sh): respostas e decisões foram dadas pelo operador ao longo do run.",
+    "Terraform/checkov só foram instalados depois da iteração 1, e o provider via mirror só antes do desbloqueio final: a v1 foi penalizada por ambiente (2 intervenções manuais).",
+    "total_cost_usd é cumulativo na sessão (--resume): custo total = último valor.",
+    "Para A/B limpo, rode também: scripts/rodar.sh --versao versoes/v1 --rotulo v1-kit"
+  ]
+}

@@ -1,0 +1,18 @@
+# Banco local de dev (contém CPF da amostra processada)
+dev.db
+*.db-journal
+
+# Segredos / variáveis de ambiente
+.env
+.env*
+
+# Terraform: state (pode conter segredos), diretório de providers, planos salvos
+*.tfstate
+*.tfstate*
+.terraform/
+*.tfplan
+crash.log
+
+# Python
+__pycache__/
+*.pyc

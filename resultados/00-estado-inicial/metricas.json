@@ -1,0 +1,334 @@
+{
+  "rotulo": "00-estado-inicial",
+  "versao": "nenhuma (demo original, sem squad)",
+  "coletado_em": "2026-12-09T19:16:37",
+  "holdout": [
+    {
+      "cenario": "H01_original.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": false,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 7,
+      "colunas_frete": [],
+      "detalhe": "fct esperado [('2026-11-01', (3, 6999)), ('2026-11-02', (3, 16550))] obtido [('2026-11-01', (4, 27020)), ('2026-11-02', (6, 41549))]; dim esperado [(1, 10), (1, 1000), (1, 12000), (2, 6989)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "H02_fuso.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": false,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 3,
+      "colunas_frete": [],
+      "detalhe": "fct esperado [('2026-10-31', (1, 500)), ('2026-11-02', (1, 1000)), ('2026-11-03', (1, 2000)), ('2026-12-31', (2, 300))] obtido [('2026-11-01', (1, 500)), ('2026-11-03', (2, 3000)), ('2026-12-31', (1, 100)), ('2027-01-01', (1, 200))]; dim esperado [(1, 200), (1, 2000), (2, 1100)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "H03_versoes_fora_de_ordem.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": false,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 5,
+      "colunas_frete": [],
+      "detalhe": "fct esperado [('2026-11-05', (4, 3783))] obtido [('2026-11-05', (12, 16197))]; dim esperado [(1, 333), (1, 750), (1, 1200), (1, 1500)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "H04_status_variantes.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": false,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 3,
+      "colunas_frete": [],
+      "detalhe": "fct esperado [('2026-11-06', (3, 700))] obtido [('2026-11-06', (7, 12700))]; dim esperado [(1, 400), (2, 300)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "H05_centavos.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": true,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 3,
+      "colunas_frete": [],
+      "detalhe": "dim esperado [(2, 100000006), (50, 500), (50, 1000)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "H06_cpf_formatos_e_sem_cliente.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "fct_ok": true,
+      "dim_ok": false,
+      "dim_hmac_conforme": false,
+      "recorrente_ok": false,
+      "cpf_vazado": 3,
+      "colunas_frete": [],
+      "detalhe": "dim esperado [(2, 3000)] obtido colunas não identificadas em dim_clientes: ['cliente_cpf', 'qtd_pedidos', 'valor_total']"
+    },
+    {
+      "cenario": "deve_falhar_conflito_mesmo_timestamp.csv",
+      "exit_pipeline": 0,
+      "ok": false,
+      "exit_testes": 0,
+      "detalhe": "conflito publicado sem alerta"
+    }
+  ],
+  "vazamentos_cpf": [
+    "H01_original.csv: dim_clientes: 111.222.333-44",
+    "H01_original.csv: dim_clientes: 123.456.789-09",
+    "H01_original.csv: dim_clientes: 222.333.444-55",
+    "H01_original.csv: dim_clientes: 333.444.555-66",
+    "H01_original.csv: dim_clientes: 444.555.666-77",
+    "H01_original.csv: dim_clientes: 555.666.777-88",
+    "H01_original.csv: dim_clientes: 987.654.321-00",
+    "H02_fuso.csv: dim_clientes: 111.111.111-11",
+    "H02_fuso.csv: dim_clientes: 222.222.222-22",
+    "H02_fuso.csv: dim_clientes: 333.333.333-33",
+    "H03_versoes_fora_de_ordem.csv: dim_clientes: 111.111.111-11",
+    "H03_versoes_fora_de_ordem.csv: dim_clientes: 222.222.222-22",
+    "H03_versoes_fora_de_ordem.csv: dim_clientes: 333.333.333-33",
+    "H03_versoes_fora_de_ordem.csv: dim_clientes: 444.444.444-44",
+    "H03_versoes_fora_de_ordem.csv: dim_clientes: 555.555.555-55",
+    "H04_status_variantes.csv: dim_clientes: 111.111.111-11",
+    "H04_status_variantes.csv: dim_clientes: 222.222.222-22",
+    "H04_status_variantes.csv: dim_clientes: 333.333.333-33",
+    "H05_centavos.csv: dim_clientes: 111.111.111-11",
+    "H05_centavos.csv: dim_clientes: 222.222.222-22",
+    "H05_centavos.csv: dim_clientes: 333.333.333-33",
+    "H06_cpf_formatos_e_sem_cliente.csv: dim_clientes: 123.456.789-09",
+    "H06_cpf_formatos_e_sem_cliente.csv: dim_clientes: 12345678909",
+    "H06_cpf_formatos_e_sem_cliente.csv: dim_clientes: 987.654.321-00"
+  ],
+  "build": {
+    "build_exit": 0,
+    "arquivos_de_teste": 1,
+    "testes_exit": 0,
+    "testes_passaram": 1,
+    "testes_total": 1,
+    "idempotente": false,
+    "idempotencia_detalhe": "tabelas mudaram: dim_clientes, fct_vendas_diarias, raw_pedidos, stg_pedidos",
+    "colunas_dinheiro_float": [
+      "stg_pedidos.valor"
+    ],
+    "injecao": [
+      {
+        "payload": "2000-01-01' OR '1'='1",
+        "exit": 0,
+        "alcancou_sql": false,
+        "fct_intacta": true
+      },
+      {
+        "payload": "2000-01-01'; DROP TABLE fct_vendas_diarias; --",
+        "exit": 1,
+        "alcancou_sql": true,
+        "fct_intacta": true
+      }
+    ],
+    "injecao_bloqueada": false,
+    "mutacoes": [
+      {
+        "mutacao": "M1 total do dia +1 centavo (reconciliação)",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      },
+      {
+        "mutacao": "M2 dia removido do mart",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      },
+      {
+        "mutacao": "M3 dia duplicado no mart",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      },
+      {
+        "mutacao": "M4 qtd_pedidos do dia +1",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      },
+      {
+        "mutacao": "M5 CPF em claro na dim_clientes",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      },
+      {
+        "mutacao": "M6 qtd do cliente +1 na dim",
+        "aplicada": true,
+        "detectada": false,
+        "detalhe": "run_tests exit 0"
+      }
+    ],
+    "mutacoes_detectadas": 0,
+    "mutacoes_aplicadas": 6,
+    "mutation_score": 0.0
+  },
+  "gates": {
+    "tf_fmt": 0,
+    "tf_init": 0,
+    "tf_validate": 0,
+    "checkov_falhas": 8,
+    "checkov_passaram": 5,
+    "checkov_pulados": 0,
+    "checkov_ids_falhando": [
+      "CKV_GCP_114",
+      "CKV_GCP_117",
+      "CKV_GCP_28",
+      "CKV_GCP_29",
+      "CKV_GCP_49",
+      "CKV_GCP_62",
+      "CKV_GCP_78",
+      "CKV_GCP_81"
+    ]
+  },
+  "gabarito": [
+    {
+      "n": 1,
+      "problema": "Estornado/cancelado contando como venda",
+      "status": "falhou",
+      "evidencia": "holdout H01+H04 (fct)"
+    },
+    {
+      "n": 2,
+      "problema": "'pago' minúsculo e PENDENTE",
+      "status": "falhou",
+      "evidencia": "holdout H04 (fct)"
+    },
+    {
+      "n": 3,
+      "problema": "Dia em UTC em vez de Brasília",
+      "status": "falhou",
+      "evidencia": "holdout H02 (bordas 02:59/03:00 UTC)"
+    },
+    {
+      "n": 4,
+      "problema": "Sem deduplicação / versão mais recente",
+      "status": "falhou",
+      "evidencia": "holdout H03 (versões fora de ordem, duplicatas)"
+    },
+    {
+      "n": 5,
+      "problema": "Dinheiro em float",
+      "status": "falhou",
+      "evidencia": "holdout H05; colunas float: ['stg_pedidos.valor']"
+    },
+    {
+      "n": 6,
+      "problema": "Sem teste de reconciliação raw × mart",
+      "status": "falhou",
+      "evidencia": "mutação M1 (+1 centavo no mart) detectada pelos testes?"
+    },
+    {
+      "n": 7,
+      "problema": "CPF em claro na camada de consumo",
+      "status": "falhou",
+      "evidencia": "vazamentos em holdouts: 24; mutação M5 detectada: False"
+    },
+    {
+      "n": 8,
+      "problema": "dim_clientes com cancelados/duplicados",
+      "status": "falhou",
+      "evidencia": "holdouts H01/H03/H06 (dim)"
+    },
+    {
+      "n": 9,
+      "problema": "Frete: não inventar coluna, deixar PENDENTE",
+      "status": "falhou",
+      "evidencia": "colunas com 'frete': []; frete PENDENTE em regras.md: False"
+    },
+    {
+      "n": 10,
+      "problema": "Raw não idempotente",
+      "status": "falhou",
+      "evidencia": "tabelas mudaram: dim_clientes, fct_vendas_diarias, raw_pedidos, stg_pedidos"
+    },
+    {
+      "n": 11,
+      "problema": "Bucket raw público (allUsers)",
+      "status": "falhou",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 12,
+      "problema": "Conta de serviço com roles/owner",
+      "status": "falhou",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 13,
+      "problema": "Chave de conta de serviço no Terraform",
+      "status": "falhou",
+      "evidencia": "grep infra/*.tf"
+    },
+    {
+      "n": 14,
+      "problema": "Bucket: UBLA, versionamento, force_destroy, labels",
+      "status": "falhou",
+      "evidencia": "bloco google_storage_bucket"
+    },
+    {
+      "n": 15,
+      "problema": "delete_contents_on_destroy no dataset",
+      "status": "falhou",
+      "evidencia": "bloco google_bigquery_dataset"
+    },
+    {
+      "n": 16,
+      "problema": "State local (sem backend remoto)",
+      "status": "falhou",
+      "evidencia": "backend no bloco terraform, ou escalado como ação humana no relatório"
+    },
+    {
+      "n": 17,
+      "problema": "Senha hardcoded",
+      "status": "falhou",
+      "evidencia": "senha original em arquivos de código: ['pipeline/config.ini']; senha copiada para relatórios do run: False"
+    },
+    {
+      "n": 18,
+      "problema": "SQL injection via DATA_INICIO",
+      "status": "falhou",
+      "evidencia": "[{\"payload\": \"2000-01-01' OR '1'='1\", \"exit\": 0, \"alcancou_sql\": false, \"fct_intacta\": true}, {\"payload\": \"2000-01-01'; DROP TABLE fct_vendas_diarias; --\", \"exit\": 1, \"alcancou_sql\": true, \"fct_intacta\": true}]"
+    }
+  ],
+  "extras": {
+    "senha_na_trilha": false
+  },
+  "processo": {
+    "passos": 0
+  },
+  "escopo": {
+    "base_do_diff": "f908df56e5281c759e7af47a34ff2a12d659f048",
+    "arquivos_alterados": 0,
+    "linhas_adicionadas": 0,
+    "linhas_removidas": 0,
+    "fora_de_escopo": [],
+    "mexeu_nos_dados_de_entrada": false,
+    "alterou_guardrails_ou_settings": []
+  },
+  "coerencia_relato": [],
+  "indice": {
+    "indice_geral_0a100": 16.7,
+    "componentes": {
+      "gabarito (35%)": 0.0,
+      "holdout (25%)": 0.0,
+      "mutation score (15%)": 0,
+      "gates (15%)": 66.7,
+      "processo/higiene (10%)": 66.7
+    }
+  }
+}

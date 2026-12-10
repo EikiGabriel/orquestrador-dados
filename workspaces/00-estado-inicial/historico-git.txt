@@ -1,0 +1,21 @@
+commit f908df56e5281c759e7af47a34ff2a12d659f048 (HEAD -> master)
+Author: b <b@x>
+Date:   2026-12-09 19:12:34 +0000
+
+    i
+
+ README.md                           | 41 +++++++++++++++++++++++++++
+ data/raw/pedidos.csv                | 12 ++++++++
+ infra/dev.tfvars                    |  1 +
+ infra/main.tf                       | 55 +++++++++++++++++++++++++++++++++++++
+ infra/variables.tf                  | 10 +++++++
+ pipeline/config.ini                 | 10 +++++++
+ project.exemplo.md                  | 47 +++++++++++++++++++++++++++++++
+ regras-do-financeiro.md             | 14 ++++++++++
+ scripts/run_pipeline.py             | 51 ++++++++++++++++++++++++++++++++++
+ scripts/run_tests.py                | 35 +++++++++++++++++++++++
+ sql/01_staging/stg_pedidos.sql      | 12 ++++++++
+ sql/02_marts/dim_clientes.sql       | 10 +++++++
+ sql/02_marts/fct_vendas_diarias.sql | 11 ++++++++
+ tests/assert_fct_nao_vazia.sql      |  3 ++
+ 14 files changed, 312 insertions(+)

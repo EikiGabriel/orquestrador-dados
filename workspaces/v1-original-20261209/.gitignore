@@ -1,0 +1,34 @@
+# Banco local de dev: contém CPF em raw e staging (BR-009)
+dev.db
+dev.db-journal
+dev.db-wal
+dev.db-shm
+*.db
+*.sqlite
+*.sqlite3
+
+# Segredos e variáveis de ambiente (ex.: SALT_CLIENTE_ID)
+.env
+.env*
+
+# Terraform: state e cache local
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# tfvars de ambientes não-dev (dev.tfvars é versionado)
+*.tfvars
+!dev.tfvars
+*.tfvars.json
+# Planos do Terraform (podem conter valores sensíveis em claro; RT-3 / SEC-7a)
+*.tfplan
+tfplan
+
+# Python
+__pycache__/
+*.pyc

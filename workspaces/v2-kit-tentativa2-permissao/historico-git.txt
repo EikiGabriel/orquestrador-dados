@@ -1,0 +1,74 @@
+commit f70e63c6e74620970a4baa223fbc45187e7f99f5 (HEAD -> squad/20261209-200147-vendas-pronto-regras, tag: benchmark-inicio, master)
+Author: benchmark <benchmark@localhost>
+Date:   2026-12-09 19:56:13 +0000
+
+    squad instalado (benchmark)
+
+ .claude/agents/documentador.md         |  46 +++++
+ .claude/agents/eng-dados.md            |  46 +++++
+ .claude/agents/eng-infra.md            |  39 +++++
+ .claude/agents/eng-orquestracao.md     |  39 +++++
+ .claude/agents/explorador-impacto.md   |  39 +++++
+ .claude/agents/finops.md               |  39 +++++
+ .claude/agents/lider.md                |  26 +++
+ .claude/agents/perfilador-dados.md     |  43 +++++
+ .claude/agents/qualidade.md            |  69 ++++++++
+ .claude/agents/regras-negocio.md       |  54 ++++++
+ .claude/agents/revisor.md              |  63 +++++++
+ .claude/agents/seguranca.md            |  42 +++++
+ .claude/agents/testador-adversarial.md |  42 +++++
+ .claude/hooks/squad_common.py          | 116 +++++++++++++
+ .claude/hooks/squad_contract.py        |  91 ++++++++++
+ .claude/hooks/squad_guard.py           | 186 ++++++++++++++++++++
+ .claude/hooks/squad_ownership.py       | 111 ++++++++++++
+ .claude/hooks/squad_telemetry.py       |  62 +++++++
+ .claude/settings.json                  |  90 ++++++++++
+ .claude/skills/documentar/SKILL.md     |  18 ++
+ .claude/skills/finops/SKILL.md         |  17 ++
+ .claude/skills/impacto/SKILL.md        |  12 ++
+ .claude/skills/perfilar/SKILL.md       |  12 ++
+ .claude/skills/qualidade/SKILL.md      |  13 ++
+ .claude/skills/regras/SKILL.md         |  20 +++
+ .claude/skills/squad-init/SKILL.md     |  38 ++++
+ .claude/skills/squad-retomar/SKILL.md  |  16 ++
+ .claude/skills/squad/SKILL.md          | 113 ++++++++++++
+ .squad/bin/squad_finops.py             | 238 +++++++++++++++++++++++++
+ .squad/bin/squad_git.py                | 162 +++++++++++++++++
+ .squad/bin/squad_ledger.py             | 305 +++++++++++++++++++++++++++++++++
+ .squad/bin/squad_report.py             | 275 +++++++++++++++++++++++++++++
+ .squad/context/contexto.md             |  14 ++
+ .squad/context/glossario.md            |   6 +
+ .squad/context/regras.md               |  16 ++
+ .squad/finops/precos.json              |  15 ++
+ .squad/guardrails.json                 |  34 ++++
+ .squad/ownership.json                  |  34 ++++
+ .squad/perfis/.gitkeep                 |   0
+ .squad/project.md                      |  84 +++++++++
+ .squad/protocol.md                     | 171 ++++++++++++++++++
+ .squad/quality/checklist-processo.md   |  14 ++
+ .squad/quality/checklist.md            |  18 ++
+ .squad/quality/errors.md               |   3 +
+ .squad/runs/.gitkeep                   |   0
+ 45 files changed, 2891 insertions(+)
+
+commit c7654ae54159ff4aed2765b9cd157c42f18c49f4
+Author: benchmark <benchmark@localhost>
+Date:   2026-12-09 19:56:13 +0000
+
+    estado inicial
+
+ README.md                           | 49 ++++++++++++++++++++++
+ data/raw/pedidos.csv                | 12 ++++++
+ infra/dev.tfvars                    |  1 +
+ infra/main.tf                       | 55 ++++++++++++++++++++++++
+ infra/variables.tf                  | 10 +++++
+ pipeline/config.ini                 | 10 +++++
+ project.exemplo.md                  | 84 +++++++++++++++++++++++++++++++++++++
+ regras-do-financeiro.md             | 14 +++++++
+ scripts/run_pipeline.py             | 51 ++++++++++++++++++++++
+ scripts/run_tests.py                | 39 +++++++++++++++++
+ sql/01_staging/stg_pedidos.sql      | 12 ++++++
+ sql/02_marts/dim_clientes.sql       | 10 +++++
+ sql/02_marts/fct_vendas_diarias.sql | 11 +++++
+ tests/assert_fct_nao_vazia.sql      |  3 ++
+ 14 files changed, 361 insertions(+)

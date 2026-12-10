@@ -1,0 +1,19 @@
+{
+  "rotulo": "v2-kit",
+  "versao": "/home/user/squad-benchmark/versoes/v2",
+  "hash_versao": "06e0d6a18afb4402",
+  "claude": "2.1.340 (Claude Code)",
+  "terraform": "Terraform v1.9.8",
+  "checkov": "3.4.14",
+  "modelo": "padrão",
+  "demo_usada": "/home/user/squad-benchmark/versoes/v2/examples/demo-pipeline",
+  "diferencas_demo_vs_cenario": [
+    "Files cenario/demo-pipeline/README.md and examples/demo-pipeline/README.md differ",
+    "Files cenario/demo-pipeline/project.exemplo.md and examples/demo-pipeline/project.exemplo.md differ",
+    "Files cenario/demo-pipeline/scripts/run_tests.py and examples/demo-pipeline/scripts/run_tests.py differ"
+  ],
+  "inicio": "2026-12-09T19:56:19",
+  "observacoes": [
+    "INVÁLIDO para comparação: interrompido no passo decisao-1 (custo ~US$ 1.50). (1) A lista fixa de permissões negou comandos com variáveis de shell (L=...; python3 $L), que o próprio protocolo da v2 usa: falha do kit. (2) Achado real da v2: os hooks geram .claude/hooks/__pycache__/, o repo fica 'sujo' e squad_git start não cria o branch sem decisão humana."
+  ]
+}

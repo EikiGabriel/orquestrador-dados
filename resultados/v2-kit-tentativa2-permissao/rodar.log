@@ -1,0 +1,21 @@
+== benchmark v2-kit | versão: /home/user/squad-benchmark/versoes/v2 | 2026-12-09T19:56:13+00:00
+Squad instalado em /home/user/squad-benchmark/workspaces/v2-kit
+  criados: 45 | mesclados/sobrescritos: 0 | mantidos: 0
+
+Próximos passos:
+  1. cd <projeto> && claude
+  2. /squad-init          -> detecta a stack e preenche .squad/project.md (revise!)
+  3. /regras <texto|arq>  -> ensina as regras de negócio
+  4. /squad <tarefa>      -> triagem P/M/G e ciclo do squad (branch squad/<run> com commit por iteração)
+     (ou: claude --agent lider  e descreva a tarefa)
+  5. /squad-retomar       -> continua um run interrompido
+  6. /qualidade           -> scorecard
+Dica: faça um commit antes do primeiro /squad para ativar os checkpoints git.
+
+-- passo regras (regras) 19:56:19
+   exit=0 dur=172s sessão=f4fff93b
+-- passo respostas (respostas) 19:59:11
+   exit=0 dur=145s sessão=f4fff93b
+-- passo squad (squad) 20:01:36
+   exit=0 dur=31s sessão=f4fff93b
+-- passo decisao-1 (decisao) 20:02:07

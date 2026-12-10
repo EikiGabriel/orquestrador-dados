@@ -1,0 +1,16 @@
+{
+  "run": "20261209-200147-vendas-pronto-regras",
+  "criado_em": "2026-12-09T20:01:47+00:00",
+  "status": "em_andamento",
+  "passo": null,
+  "iter": 0,
+  "modo": null,
+  "git": {
+    "ativo": true,
+    "base": "f70e63c6e74620970a4baa223fbc45187e7f99f5",
+    "branch": "squad/20261209-200147-vendas-pronto-regras",
+    "branch_origem": "master",
+    "commits": []
+  },
+  "historico": []
+}

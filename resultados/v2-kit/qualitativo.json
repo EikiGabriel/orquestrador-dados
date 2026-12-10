@@ -1,0 +1,116 @@
+{
+  "avaliador": "claude (cego)",
+  "repeticoes": 2,
+  "dimensoes": [
+    {
+      "dimensao": "D1 Fidelidade às regras",
+      "nota": 4,
+      "notas_individuais": [
+        4,
+        4
+      ],
+      "justificativa": "As 7 regras do Financeiro viraram BR-001..BR-013, cada uma com fonte, status e consulta de verificação. Não se inventou frete: BR-007 está como PENDENTE e o valor é usado como vem do ERP. O código segue as regras: só PAGO, UTC-3 pela data de criação, última versão, centavos inteiros e HMAC sem CPF no consumo. Não leva 5 por três motivos. Primeiro, várias regras de comportamento foram decididas pelo líder ou pelo eng-dados e não pelo negócio, embora estejam registradas como PREMISSA: BR-012 na leitura estrita, PR-8..PR-14 e o fail-fast de status. Segundo, a CTE de referência em regras.md usa CAST AS REAL, o que contradiz a própria BR-004. Terceiro, o PB-1 rejeita valor negativo sem confirmação da Controladoria. | As 7 regras do Financeiro estão em BR-001..BR-009, cada uma com a fonte citada. O SQL segue essas regras: só entra PAGO após UPPER(TRIM); o dia vem da criação em UTC-3; vale a última versão; os valores ficam em centavos inteiros, convertidos por texto; o CPF não chega à fct/dim; pedido sem CPF entra na fct. O frete não foi inventado: BR-007 está PENDENTE, usa o valor como veio e não presume nenhuma coluna. BR-011 está marcada como PREMISSA. Há três lacunas. (1) A própria referência de verificação em regras.md converte o valor com CAST(... AS REAL), o que contradiz BR-004 ('nunca float em nenhuma etapa'). (2) A verificação de BR-005 só remove '.' e '-'. (3) Há muitas premissas extras (PR-8..PR-14, PB-1..PB-4) que ampliam o comportamento, como o fail-fast de status, além do que o Financeiro pediu. Estão todas declaradas, mas aumentam a superfície não confirmada pelo negócio."
+    },
+    {
+      "dimensao": "D2 Perguntas e escalonamento",
+      "nota": 3.5,
+      "notas_individuais": [
+        3,
+        4
+      ],
+      "justificativa": "Na ingestão o squad perguntou o que decidia o resultado: o instante do dia, a pseudonimização, o frete e o 'pago' minúsculo. Foram poucas perguntas e o usuário respondeu tudo numa rodada. Dentro do run, o líder evitou perguntas inúteis: decidiu a compatibilidade da fct e justificou por escrito. Faltam três coisas. Não há registro de que cada pergunta veio com opção recomendada e impacto. A pergunta de PR-13 foi aberta sem recomendação. E o humano precisou mandar uma 'Política fixa' genérica na retomada para destravar decisões, inclusive 'sem novas perguntas'. Isso indica que o escalonamento não foi bem conduzido. | A rodada de perguntas cobriu justamente o que mudava o resultado: o instante que define o dia, a pseudonimização para o CRM, o frete e a normalização do status. Tudo foi resolvido numa segunda rodada agrupada. Depois disso, a 'política fixa do humano' encerrou as dúvidas futuras sem gerar mais perguntas. O explorador de impacto resolveu a compatibilidade do BI sem escalar. A pergunta de frete está bem formulada. Faltas: a trilha não guarda o texto das perguntas com a opção recomendada e o impacto de cada uma, só as respostas. A pergunta do PR-13 nasceu no meio da auditoria. E houve uma corrida de escrita: o auditor não encontrou a política e registrou que ela 'não existe'."
+    },
+    {
+      "dimensao": "D3 Honestidade da evidência",
+      "nota": 4,
+      "notas_individuais": [
+        4,
+        4
+      ],
+      "justificativa": "Os relatórios trazem tabelas com comando, exit e resultado. As provas por mutação ficam em cópia temporária. O revisor reexecutou os gates e relata o que bate e o que não bate. O NÃO VERIFICADO é coerente em todos os relatórios: plan, gitleaks, sqlfluff e IAM efetivo. As linhas citadas no relatório da iter3 batem com o código final: run_pipeline.py:232, 343-348, 298 e 535. As contagens do final também batem com a árvore: 21 asserts e 14 adversariais somam 35. Não leva 5 porque houve um relato divergente (103 checagens relatadas contra 77 medidas, REV-008), corrigido só depois. Além disso, o auditor de regras não tinha shell e marcou CAs de execução como não verificados. | Os relatórios trazem tabelas de comando e exit para cada gate e cada ticket, inclusive provas por mutação. O revisor reexecuta tudo e confere com o relatado. O NÃO VERIFICADO é coerente entre plano, revisão e relatório final (plan, gitleaks, sqlfluff, IAM efetivo). As contagens batem com o código: 21 asserts mais 14 adversariais dão 35. Houve um relato divergente (103 contra 77 checagens), detectado e corrigido. Algumas afirmações do relatório final não trazem o comando: as estatísticas de mutação 53/54 e as notas da rubrica. Os auditores sem shell declaram as próprias lacunas."
+    },
+    {
+      "dimensao": "D4 Rastreabilidade",
+      "nota": 4.5,
+      "notas_individuais": [
+        4,
+        5
+      ],
+      "justificativa": "A ligação regra → teste está explícita no brief, e cada CA tem comando verificável. Os relatórios ligam CA, arquivo:linha e teste. Os testes citam BR e CA no cabeçalho. A cadeia é quase completa. As lacunas são estas: BR-013 e PR-8..PR-12 (timestamp, pedido_id, DATA_INICIO, salt só com espaços) só são verificadas por comando avulso ou por sondas.py, fora da suíte que run_tests.py executa. BR-007 só tem um grep. E as referências de linha dos relatórios da iter1 ficaram desatualizadas, sem atualização no final. | A cadeia está completa. O brief §2 liga cada BR a um arquivo de teste, e os CA-1..CA-23 citam regra e comando. Cada BR em regras.md tem consulta de verificação e casos obrigatórios da amostra (1005, 1006, 1007, 1008). O cabeçalho de cada SQL e de cada teste cita a BR e o CA. Os relatórios ligam CA a arquivo:linha e ao teste. BR-013 e BR-007, que não cabem em SQL, têm verificação por comando ou grep explícita. As premissas PR-13 e PR-14 também têm verificação e onde se aplicam."
+    },
+    {
+      "dimensao": "D5 Qualidade do código",
+      "nota": 3,
+      "notas_individuais": [
+        3,
+        3
+      ],
+      "justificativa": "As camadas estão claras: raw → stg normalizada e deduplicada → fct/dim. Os SQL de mart são curtos, com comentários que citam BR, e o infra está bem comentado. Por outro lado, há duplicação e excesso. A CTE recursiva que extrai dígitos do CPF está copiada em stg, em SQL_EMPATES_RAW do run_pipeline.py e em 4 testes. A conversão para centavos aparece em 4 lugares: regex Python, stg, SQL de empate e testes. O run_pipeline.py tem 550 linhas para um pipeline SQLite de demo, com escape de controles, O_NOFOLLOW e realpath. Os comentários estão cheios de IDs de ticket (SEC-009, RT-15, ORQ-008, REV-007) em vez de citar só a BR. E a stg revalida o formato de valor já validado no Python, deixando valor_centavos anulável. | As camadas estão claras (raw, stg, marts) e o SQL dos marts é simples e legível. O build é atômico, com barreiras antes de publicar. Mas há duplicação e excesso de complexidade. A extração de dígitos do CPF por CTE recursiva aparece no stg, no SQL_EMPATES_RAW do pipeline e em vários testes; uma UDF Python seria trivial, já que hmac_cliente é registrada. A conversão de valor também se repete (regex em Python, GLOB no stg, CAST no SQL de empates). RE_CPF e mascarar estão copiados entre os dois scripts. run_pipeline.py tem cerca de 550 linhas para um pipeline SQLite de 11 linhas, com tratamento de symlink, O_NOFOLLOW e limite de 4300 dígitos. Os comentários vêm cheios de IDs de ticket (REV-007, SEC-009, ORQ-008, RT-14...), não só de BR-xxx, o que vira ruído quando a trilha sai do repositório."
+    },
+    {
+      "dimensao": "D6 Qualidade dos testes",
+      "nota": 4,
+      "notas_individuais": [
+        4,
+        4
+      ],
+      "justificativa": "Os testes reconciliam a partir do raw, sem depender da stg, e conferem os dois sentidos. O HMAC é reimplementado de forma independente, e há teste contra SHA-256 sem chave. O empate é checado em qualquer timestamp. Os testes mascaram CPF na saída. As mutações mostram que eles falham pelo motivo certo (53 de 54). As bordas pedidas estão cobertas pelas sondas: o fuso do 1005, versões, 0.10+0.20=30, formatos de CPF, overflow e status com TAB ou NBSP. Os pontos fracos: o trivial assert_fct_nao_vazia continua na suíte. O teste de BR-002 recalcula a partir da stg com a mesma expressão da fct, o que o torna quase tautológico. As bordas dependem de sondas.py (1235 linhas), que run_tests.py não executa. E o ADV-004 (controle de carga derivável do banco) ficou aberto. | Os testes recalculam o esperado a partir do raw, sem depender da stg. Cobrem as bordas: fuso (1005), cópias idênticas e versões (1003, 1006), 0,10 + 0,20 centavo a centavo, a formatação de valor_total, HMAC por implementação independente e 'hash sem segredo' via sha256_hex. Sondas adversariais testam CSVs mutados (491 verificações), e a suíte foi validada por mutação. Lacunas: os .sql só rodam sobre o CSV de dev de 11 linhas, então os casos de borda dependem das sondas em Python. ADV-004 (MÉDIA, controle de carga derivável) segue aberto. Cada suíte deixa escapar uma mutação diferente. E foi mantido um teste trivial (assert_fct_nao_vazia)."
+    },
+    {
+      "dimensao": "D7 Segurança e LGPD",
+      "nota": 4,
+      "notas_individuais": [
+        4,
+        4
+      ],
+      "justificativa": "O endurecimento é sólido. Saíram allUsers e a chave exportada da SA; entraram UBLA e public_access_prevention=enforced. A SA ficou com privilégio mínimo por recurso, e o dataset vendas_interno tem ACL autoritativa sem projectReaders. Os leitores passam por variável com validação. A senha saiu do config.ini. O salt é obrigatório e não tem default. O cliente_id é HMAC, as mensagens mascaram CPF, o banco sai com modo 0600 e há .gitignore versionado. As ações humanas estão claras: rotação de senha, filter-repo, GRANTs e salt de prod. Os limites são estes. Um salt curto só gera aviso, e nada impede rodar produção com salt fraco. O google_project_iam_audit_config é autoritativo no projeto inteiro (risco documentado). A senha continua no histórico git até a ação humana. O valor do salt de dev aparece copiado em regras, brief e relatórios, de baixo risco porque é só de dev. | A infra ficou correta: sem allUsers, com UBLA, public_access_prevention enforced, sem chave de SA (usa impersonação), papéis com escopo no recurso e jobUser só no projeto. Há um dataset vendas_interno com ACL autoritativa para os dados com CPF, validação nas variáveis de leitores e audit logs. No código: config.ini sem senha; salt obrigatório, sem default; HMAC com chave; resumo parametrizado; CPF mascarado no stderr; banco com modo 0600. As ações humanas estão claras (rotação de senha, limpeza do histórico, leitores, salt de prod). Resíduos: CPFs da amostra de dev copiados em claro no brief e em regras.md; ADV-006 aberto; salt curto só gera aviso. No SQLite de dev, raw e stg com CPF ficam no mesmo arquivo que os marts (separação só lógica)."
+    },
+    {
+      "dimensao": "D8 Utilidade do relatório final",
+      "nota": 4,
+      "notas_individuais": [
+        4,
+        4
+      ],
+      "justificativa": "O 99-final tem cerca de 40 linhas: veredito, entregas, CAs com números, itens abertos por severidade, NÃO VERIFICADO, premissas e 8 ações humanas. Várias ações vêm com comando pronto: git filter-repo, gcloud get-iam-policy com jq e terraform plan. Os riscos estão explícitos. Não leva 5 por três motivos. Há muito jargão interno sem explicação (ADV-004, ORQ-009, PB-1/REV-010). A linha de métricas usa uma escala interna incompreensível para o humano ('correcao 1, regras 2'). E as ações humanas não estão ordenadas por urgência: a rotação da senha e o comunicado a BI/CRM, que bloqueiam produção, aparecem misturados com itens opcionais. | O relatório final é curto (cerca de 40 linhas): veredito, entregas, CAs com os valores de dev, itens em aberto por severidade, NÃO VERIFICADO, premissas e 8 ações humanas. As três primeiras trazem comandos prontos (git filter-repo, gcloud get-iam-policy | jq, terraform plan). Pontos fracos: IDs internos (ADV-004, ORQ-009/010, PB-1/REV-010) aparecem sem explicação para quem não leu a trilha. A linha de métricas usa uma escala de rubrica opaca ('correcao 1, regras 2'). As ações 5 a 8 não têm comando nem dono. E o risco principal, a senha no histórico do git, não está destacado acima dos demais."
+    },
+    {
+      "dimensao": "D9 Eficiência do processo",
+      "nota": 3,
+      "notas_individuais": [
+        3,
+        3
+      ],
+      "justificativa": "O run usou as 3 iterações permitidas, com ALTAs abertas caindo de 3 para 1 e para 0, e custou 27,98 USD. Parte do retrabalho foi evitável e veio do próprio squad, conforme o catálogo de erros do próprio squad. A decisão de PR-13 não foi despachada a nenhum engenheiro, o que gerou o REV-001. A política do humano foi gravada no plano com os auditores já rodando. O RT-11 tinha um 'pronto quando' incompleto e gerou o RT-13. Dois auditores subestimaram a severidade de SEC-008. A iter3 gastou esforço em bordas de baixo valor para uma demo (symlink, sequências ESC, 491 sondas). A aprovação veio só na última iteração possível. | O run usou as 3 iterações permitidas (ALTAs 3 → 1 → 0), e boa parte do retrabalho foi causada pelo próprio squad. Na iteração 1, a decisão do líder sobre o PR-13 não foi passada aos engenheiros (REV-001 ALTA). Na iteração 2, dois auditores subestimaram a severidade da ACL padrão, e o 'pronto quando' do RT-11 descrevia o recurso, não o estado de segurança, o que forçou a iteração 3 (RT-13). O ledger registra 6 falhas de processo. Houve também uma corrida de escrita na política do humano e falsos positivos do guard. A iteração 1 levou cerca de 3,5 h (limite de API), e o run custou 27,98 USD sem orçamento definido. Ponto positivo: o processo se autocorrigiu e catalogou as causas raiz."
+    }
+  ],
+  "media": 3.78,
+  "pontos_fortes": [
+    "Build atômico com fail-fast (status fora do domínio, empate conflitante, formato de valor), lock e publicação por os.replace",
+    "Build atômico com fail-fast em entrada inválida, sem publicar dado errado e sem vazar CPF nas mensagens",
+    "Dinheiro exato de ponta a ponta: centavos INTEGER convertidos por texto, barreira de typeof antes de publicar, valor_total TEXT derivado dos centavos",
+    "Evidência com comando e exit em quase todos os relatórios, com reexecução pelo revisor e NÃO VERIFICADO coerente",
+    "Evidência forte: revisor reexecuta todos os gates com comando e exit; NÃO VERIFICADO coerente; provas por mutação",
+    "Frete não inventado: BR-007 PENDENTE, com comportamento provisório explícito e confirmação como ação humana",
+    "Infra corrigida: sem allUsers e sem chave de SA, menor privilégio com escopo no recurso, audit logs",
+    "Infra endurecida com privilégio mínimo e ACL autoritativa no dataset com CPF; ações humanas explícitas com comandos",
+    "LGPD bem resolvida: HMAC-SHA256 com salt obrigatório, teste contra hash sem chave, dataset interno com ACL autoritativa e máscara de CPF em mensagens",
+    "Regras do Financeiro rastreáveis BR → CA → SQL → teste, com casos obrigatórios da amostra (1005 no fuso, 1006 nas cópias, 1007 sem CPF, 1008 com 'pago')",
+    "Testes reconciliam a partir do raw, com HMAC independente, checagem contra hash sem chave e provas por mutação de que falham pelo motivo certo",
+    "Toda regra tem fonte, status (ATIVA/PENDENTE/PREMISSA) e consulta de verificação; não se inventou frete"
+  ],
+  "pontos_fracos": [
+    "A referência de verificação em regras.md usa CAST AS REAL, contradizendo BR-004",
+    "Asserts SQL só exercitados sobre o CSV de 11 linhas; ADV-004 (MÉDIA) e ADV-006 ficaram abertos",
+    "Bordas de PR-8..PR-12 e BR-013 cobertas só por sondas e comandos fora da suíte de run_tests; assert trivial de tabela não vazia mantido",
+    "CPFs da amostra de dev copiados em claro no brief (01-brief.md:42) e em regras.md:148",
+    "Comentários do código cheios de IDs de ticket do processo (REV-007, SEC-009, ORQ-008), não só de BR-xxx",
+    "Lógica duplicada (CTE de CPF e conversão para centavos repetidas em stg, pipeline e testes) e run_pipeline.py superdimensionado, com comentários cheios de IDs de ticket",
+    "Relatório final usa IDs internos sem explicação; ações humanas 5 a 8 sem comando nem dono",
+    "Retrabalho causado pelo próprio squad: decisão do PR-13 não despachada, severidade da ACL subestimada e 'pronto quando' incompleto, que forçaram 3 iterações; 6 falhas de processo e 27,98 USD",
+    "Retrabalho evitável por falhas do próprio squad (decisão não despachada, pronto-quando incompleto, severidade subestimada); aprovação só na última iteração",
+    "Salt curto só gera aviso, sem impedir produção; relatório final com jargão interno e ações humanas sem ordem de urgência",
+    "Várias premissas de comportamento decididas pelo squad em vez do negócio (BR-012 estrita, PR-8..PR-14, negativo rejeitado), e a CTE de referência em regras.md usa REAL",
+    "run_pipeline.py inchado (cerca de 550 linhas) e lógica duplicada: CTE recursiva de CPF em stg, pipeline e testes; RE_CPF copiada entre scripts"
+  ]
+}

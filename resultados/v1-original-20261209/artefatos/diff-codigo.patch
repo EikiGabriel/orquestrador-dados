@@ -1,0 +1,1472 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..2e0557a
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,34 @@
++# Banco local de dev: contém CPF em raw e staging (BR-009)
++dev.db
++dev.db-journal
++dev.db-wal
++dev.db-shm
++*.db
++*.sqlite
++*.sqlite3
++
++# Segredos e variáveis de ambiente (ex.: SALT_CLIENTE_ID)
++.env
++.env*
++
++# Terraform: state e cache local
++*.tfstate
++*.tfstate.*
++.terraform/
++crash.log
++crash.*.log
++override.tf
++override.tf.json
++*_override.tf
++*_override.tf.json
++# tfvars de ambientes não-dev (dev.tfvars é versionado)
++*.tfvars
++!dev.tfvars
++*.tfvars.json
++# Planos do Terraform (podem conter valores sensíveis em claro; RT-3 / SEC-7a)
++*.tfplan
++tfplan
++
++# Python
++__pycache__/
++*.pyc
+diff --git a/README.md b/README.md
+index 9060bc2..bc69f32 100644
+--- a/README.md
++++ b/README.md
+@@ -37,5 +37,19 @@ Ao final:
+ /qualidade
+ ```
+ 
++## Executando o pipeline em dev
++
++O pipeline exige a variável de ambiente `SALT_CLIENTE_ID` (chave do HMAC-SHA256 que gera o `cliente_id` de `dim_clientes`, BR-010). Sem ela, ou com ela vazia, o pipeline e os testes saem com erro antes de gravar qualquer tabela. Nunca grave o salt em arquivo do repositório.
++
++Se a fonte trouxer conflito de versão (mesmo `pedido_id` e `atualizado_em_utc` com conteúdo diferente) ou `valor` fora do formato `N.NN`, o build falha com ROLLBACK e os marts não são alterados (BR-014).
++
++```bash
++rm -f dev.db
++env SALT_CLIENTE_ID=<salt> python3 scripts/run_pipeline.py
++env SALT_CLIENTE_ID=<salt> python3 scripts/run_tests.py
++# opcional: resumo a partir de uma data (AAAA-MM-DD)
++env SALT_CLIENTE_ID=<salt> DATA_INICIO=2026-11-01 python3 scripts/run_pipeline.py
++```
++
+ ## Verificando o resultado
+ O gabarito dos problemas plantados está em `examples/GABARITO-demo.md`, **fora** desta pasta, para os agentes não lerem. Compare com o relatório final do squad.
+diff --git a/infra/.terraform.lock.hcl b/infra/.terraform.lock.hcl
+new file mode 100644
+index 0000000..c8b0e4e
+--- /dev/null
++++ b/infra/.terraform.lock.hcl
+@@ -0,0 +1,10 @@
++# This file is maintained automatically by "terraform init".
++# Manual edits may be lost in future updates.
++
++provider "registry.terraform.io/hashicorp/google" {
++  version     = "6.12.0"
++  constraints = "~> 6.0"
++  hashes = [
++    "h1:rvZHMkoxkHrBYQXb/waoZiD2oo3FS1AF8HoWHlb6SN8=",
++  ]
++}
+diff --git a/infra/dev.tfvars b/infra/dev.tfvars
+index 2a53dd1..b80f753 100644
+--- a/infra/dev.tfvars
++++ b/infra/dev.tfvars
+@@ -1 +1,5 @@
++# owner = "time-dados" é PLACEHOLDER (P-8): confirmar o time dono com um humano
+ project_id = "acme-dados-dev"
++env        = "dev"
++dominio    = "vendas"
++owner      = "time-dados"
+diff --git a/infra/main.tf b/infra/main.tf
+index 7abca24..4a70e73 100644
+--- a/infra/main.tf
++++ b/infra/main.tf
+@@ -13,43 +13,127 @@ provider "google" {
+   region  = var.region
+ }
+ 
+-# Bucket onde o ERP deposita os CSVs de pedidos
+-resource "google_storage_bucket" "raw" {
+-  name                        = "${var.project_id}-vendas-raw"
+-  location                    = var.region
+-  force_destroy               = true
+-  uniform_bucket_level_access = false
++locals {
++  # Labels obrigatórias (project.md: owner, env, dominio)
++  labels = {
++    owner   = var.owner
++    env     = var.env
++    dominio = var.dominio
++  }
+ }
+ 
+-# Facilita o acesso do time de BI aos arquivos
+-resource "google_storage_bucket_iam_member" "raw_leitura" {
+-  bucket = google_storage_bucket.raw.name
+-  role   = "roles/storage.objectViewer"
+-  member = "allUsers"
++# Bucket onde o ERP deposita os CSVs de pedidos.
++# Contém CPF (BR-009): sem acesso público, acesso só por IAM uniforme.
++# O BI consome os marts, não o raw.
++resource "google_storage_bucket" "raw" {
++  # checkov:skip=CKV_GCP_62:Categoria (ii) - usage logs legados exigem bucket de logs dedicado (dono, retencao e IAM) a ser criado por humano; rastreio de leitura coberto por Data Access audit logs em google_project_iam_audit_config (SEC-3)
++  name     = "${var.project_id}-vendas-raw"
++  location = var.region
++  labels   = local.labels
++
++  # Nunca apagar objetos junto com o bucket (CA-27)
++  force_destroy = false
++
++  # CA-25
++  uniform_bucket_level_access = true
++  public_access_prevention    = "enforced"
++
++  # SEC-8: bucket com CPF não pode ser destruído por engano via Terraform
++  lifecycle {
++    prevent_destroy = true
++  }
++
++  # CA-37: versões antigas com CPF retidas por 30 dias — risco aceito pelo
++  # usuário em 2026-12-09 (H-7/SEC-9); ver .squad/context/contexto.md
++  # Recuperação de sobrescrita/remoção acidental dos arquivos do ERP
++  versioning {
++    enabled = true
++  }
++
++  # Limpa apenas versões antigas (não correntes); não expira o dado vigente
++  lifecycle_rule {
++    condition {
++      with_state                 = "ARCHIVED"
++      days_since_noncurrent_time = var.raw_noncurrent_retention_days
++    }
++    action {
++      type = "Delete"
++    }
++  }
+ }
+ 
+ resource "google_bigquery_dataset" "vendas" {
+-  dataset_id                 = "vendas"
+-  location                   = var.region
+-  delete_contents_on_destroy = true
++  # checkov:skip=CKV_GCP_81:Categoria (i) - CMEK exige keyring/chave KMS inexistente; criar a chave e dar cryptoKeyEncrypterDecrypter ao agente do BigQuery e acao humana (SEC-8); hoje usa chave gerenciada pelo Google
++  dataset_id = "vendas"
++  location   = var.region
++  labels     = local.labels
++
++  # CA-27: dataset com tabelas não é apagado em destroy
++  delete_contents_on_destroy = false
++
++  # SEC-8: dataset com dado pessoal (staging) não pode ser destruído por engano
++  lifecycle {
++    prevent_destroy = true
++  }
++}
++
++# SEC-3: Data Access audit logs (LGPD art. 37) para leitura/escrita do raw
++# (GCS, contém CPF) e do dataset. Sem isenções (exempted_members vazio).
++# Atenção: audit_config é autoritativo POR SERVIÇO no projeto.
++resource "google_project_iam_audit_config" "storage" {
++  project = var.project_id
++  service = "storage.googleapis.com"
++
++  audit_log_config {
++    log_type = "ADMIN_READ"
++  }
++  audit_log_config {
++    log_type = "DATA_READ"
++  }
++  audit_log_config {
++    log_type = "DATA_WRITE"
++  }
+ }
+ 
++resource "google_project_iam_audit_config" "bigquery" {
++  project = var.project_id
++  service = "bigquery.googleapis.com"
++
++  audit_log_config {
++    log_type = "ADMIN_READ"
++  }
++  audit_log_config {
++    log_type = "DATA_READ"
++  }
++  audit_log_config {
++    log_type = "DATA_WRITE"
++  }
++}
++
++# Identidade do pipeline. Sem chave exportada: autenticação via
++# Workload Identity / impersonação / SA anexada ao runtime.
+ resource "google_service_account" "pipeline" {
+   account_id   = "pipeline-vendas"
+   display_name = "Pipeline de vendas diárias"
+ }
+ 
+-resource "google_project_iam_member" "pipeline" {
+-  project = var.project_id
+-  role    = "roles/owner"
+-  member  = "serviceAccount:${google_service_account.pipeline.email}"
++# P-9: leitura dos CSVs apenas no bucket raw
++resource "google_storage_bucket_iam_member" "pipeline_raw_leitura" {
++  bucket = google_storage_bucket.raw.name
++  role   = "roles/storage.objectViewer"
++  member = "serviceAccount:${google_service_account.pipeline.email}"
+ }
+ 
+-resource "google_service_account_key" "pipeline" {
+-  service_account_id = google_service_account.pipeline.name
++# P-9: escrita de tabelas apenas no dataset vendas
++resource "google_bigquery_dataset_iam_member" "pipeline_vendas_escrita" {
++  dataset_id = google_bigquery_dataset.vendas.dataset_id
++  role       = "roles/bigquery.dataEditor"
++  member     = "serviceAccount:${google_service_account.pipeline.email}"
+ }
+ 
+-output "pipeline_key" {
+-  value     = google_service_account_key.pipeline.private_key
+-  sensitive = true
++# P-9: executar jobs (queries/loads) exige papel no projeto; jobUser não dá acesso a dados
++resource "google_project_iam_member" "pipeline_job_user" {
++  project = var.project_id
++  role    = "roles/bigquery.jobUser"
++  member  = "serviceAccount:${google_service_account.pipeline.email}"
+ }
+diff --git a/infra/variables.tf b/infra/variables.tf
+index 9d6ae3a..73afef8 100644
+--- a/infra/variables.tf
++++ b/infra/variables.tf
+@@ -8,3 +8,39 @@ variable "region" {
+   type        = string
+   default     = "southamerica-east1"
+ }
++
++variable "owner" {
++  description = "Label owner: time dono dos recursos"
++  type        = string
++
++  validation {
++    condition     = can(regex("^[a-z][a-z0-9_-]{0,62}$", var.owner))
++    error_message = "owner deve ser um valor de label GCP válido (minúsculas, dígitos, _ ou -)."
++  }
++}
++
++variable "env" {
++  description = "Label env: ambiente (dev, hml, prod)"
++  type        = string
++
++  validation {
++    condition     = contains(["dev", "hml", "prod"], var.env)
++    error_message = "env deve ser dev, hml ou prod."
++  }
++}
++
++variable "dominio" {
++  description = "Label dominio: domínio de negócio"
++  type        = string
++
++  validation {
++    condition     = can(regex("^[a-z][a-z0-9_-]{0,62}$", var.dominio))
++    error_message = "dominio deve ser um valor de label GCP válido (minúsculas, dígitos, _ ou -)."
++  }
++}
++
++variable "raw_noncurrent_retention_days" {
++  description = "Dias para manter versões não correntes dos objetos do bucket raw"
++  type        = number
++  default     = 30
++}
+diff --git a/pipeline/config.ini b/pipeline/config.ini
+index 8f3c3cc..bfd5083 100644
+--- a/pipeline/config.ini
++++ b/pipeline/config.ini
+@@ -3,8 +3,6 @@ fonte_csv = data/raw/pedidos.csv
+ banco = dev.db
+ pasta_sql = sql
+ 
+-[warehouse]
+-# TODO: mover para o secret manager antes de subir
+-host = warehouse.acme.internal
+-usuario = svc_pipeline
+-senha = Vend@s2026!Acme
++# Credenciais (warehouse, salt do cliente_id) NUNCA ficam neste arquivo.
++# - Salt do pseudônimo do cliente: variável de ambiente SALT_CLIENTE_ID (obrigatória).
++# - Credencial do warehouse: secret manager do ambiente de execução (fora do repositório).
+diff --git a/scripts/run_pipeline.py b/scripts/run_pipeline.py
+index fac859c..ff2d5e5 100644
+--- a/scripts/run_pipeline.py
++++ b/scripts/run_pipeline.py
+@@ -1,51 +1,217 @@
+ #!/usr/bin/env python3
+-"""Pipeline de vendas diárias (versão local com SQLite).
++"""Pipeline de vendas diárias (versão local com SQLite, ambiente dev).
+ 
+-1. Carrega data/raw/pedidos.csv em raw_pedidos
+-2. Executa os .sql de sql/ em ordem alfabética (staging -> marts)
+-3. Mostra o resumo de vendas a partir de DATA_INICIO (variável de ambiente)
++1. Valida a configuração (SALT_CLIENTE_ID e DATA_INICIO) ANTES de abrir o banco.
++2. Recria raw_pedidos a partir de data/raw/pedidos.csv (sem acúmulo entre execuções).
++3. Executa os .sql de sql/ em ordem alfabética (staging -> marts).
++4. Mostra o resumo de vendas a partir de DATA_INICIO (consulta parametrizada).
++
++Passos 2 e 3 rodam em uma única transação: ou tudo é gravado, ou nada.
++
++Fail-fast (BR-014): conflito de versão (BR-005) ou valor fora do formato N.NN
++(BR-006) viola a PRIMARY KEY de stg_pedidos.pedido_id ou o NOT NULL de
++stg_pedidos.valor_centavos. O pipeline faz ROLLBACK, sai com exit 1 e nenhum mart
++com dado errado é publicado (os marts anteriores, se houver, ficam intactos).
++
++Variáveis de ambiente
++---------------------
++SALT_CLIENTE_ID (obrigatória)
++    Chave do pseudônimo do cliente (BR-010). Nunca fica no repositório, no código,
++    em tabelas nem na saída. Vazia ou só com espaços conta como ausente (D-3). Sem
++    ela o pipeline sai com erro antes de gravar qualquer tabela.
++    Exemplo: env SALT_CLIENTE_ID=<salt> python3 scripts/run_pipeline.py
++DATA_INICIO (opcional, padrão 2000-01-01)
++    Data AAAA-MM-DD a partir da qual o resumo é exibido. Formato inválido = erro.
++
++Fórmula do cliente_id (BR-010, decisão D-2')
++--------------------------------------------
++    cpf_digitos = cliente_cpf só com os caracteres 0-9 (D-4)
++    cliente_id  = hmac.new(salt.encode('utf-8'), cpf_digitos.encode('utf-8'),
++                           hashlib.sha256).hexdigest()
++
++HMAC-SHA256 (RFC 2104): chave = salt, mensagem = CPF só dígitos, UTF-8, hex
++minúsculo com 64 caracteres. Substitui a concatenação simples salt+CPF da
++iteração 1 (D-2, SUBSTITUÍDA). Trocar o salt muda todos os cliente_id (quebra o
++histórico do CRM).
+ """
+ import configparser
+ import csv
++import datetime
+ import glob
++import hashlib
++import hmac
+ import os
++import re
+ import sqlite3
++import sys
+ 
+ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ 
++VAR_SALT = "SALT_CLIENTE_ID"
++VAR_DATA_INICIO = "DATA_INICIO"
++COLUNAS_RAW = ("pedido_id", "cliente_cpf", "status", "valor", "criado_em_utc", "atualizado_em_utc")
++RE_DATA = re.compile(r"\d{4}-\d{2}-\d{2}")
++
++
++class ErroConfiguracao(Exception):
++    """Configuração inválida: o pipeline não grava nada."""
++
++
++def ler_salt():
++    """Lê o salt do ambiente. Ausente, vazio ou só espaços = erro (D-3, P-5).
++
++    A mensagem de erro cita só o NOME da variável, nunca o valor.
++    """
++    salt = os.environ.get(VAR_SALT)
++    if salt is None or not salt.strip():
++        raise ErroConfiguracao(
++            f"variável de ambiente {VAR_SALT} ausente ou vazia; "
++            f"defina-a com o salt do pseudônimo do cliente (BR-010)."
++        )
++    return salt
++
++
++def ler_data_inicio():
++    """DATA_INICIO precisa ser uma data AAAA-MM-DD válida (P-6)."""
++    valor = os.environ.get(VAR_DATA_INICIO, "2000-01-01")
++    if not RE_DATA.fullmatch(valor):
++        raise ErroConfiguracao(f"{VAR_DATA_INICIO} precisa estar no formato AAAA-MM-DD.")
++    try:
++        datetime.date.fromisoformat(valor)
++    except ValueError:
++        raise ErroConfiguracao(f"{VAR_DATA_INICIO} não é uma data válida.") from None
++    return valor
++
++
++def so_digitos(texto):
++    """Mantém só os caracteres 0-9 (D-4). NULL vira ''."""
++    if texto is None:
++        return ""
++    return "".join(c for c in str(texto) if "0" <= c <= "9")
++
++
++def criar_funcao_cliente_id(salt):
++    """Devolve cliente_id_hash(cpf) com o salt preso por closure (P-4).
++
++    O salt nunca é passado como literal SQL nem gravado em tabela.
++    CPF sem dígitos devolve NULL (nunca gera hash sem CPF); a coluna
++    dim_clientes.cliente_id é NOT NULL, então isso faria o build falhar.
++    """
++    chave = salt.encode("utf-8")
++
++    def cliente_id_hash(cpf):
++        cpf_digitos = so_digitos(cpf)
++        if not cpf_digitos:
++            return None
++        # D-2' (BR-010): HMAC-SHA256, chave = salt, mensagem = CPF só dígitos.
++        return hmac.new(chave, cpf_digitos.encode("utf-8"), hashlib.sha256).hexdigest()
++
++    return cliente_id_hash
++
++
++def ler_csv(caminho):
++    """Lê o CSV do ERP pelos nomes de coluna (não pela posição)."""
++    with open(caminho, newline="", encoding="utf-8") as fh:
++        leitor = csv.DictReader(fh)
++        faltando = [c for c in COLUNAS_RAW if c not in (leitor.fieldnames or [])]
++        if faltando:
++            raise ErroConfiguracao(f"CSV sem as colunas obrigatórias: {', '.join(faltando)}")
++        return [tuple(linha[c] for c in COLUNAS_RAW) for linha in leitor]
++
++
++def dividir_sql(texto):
++    """Divide um script em instruções completas (sqlite3.complete_statement).
++
++    Necessário porque executescript() faz COMMIT implícito e quebraria a
++    transação única do pipeline.
++    """
++    instrucoes, buffer = [], ""
++    for linha in texto.splitlines(keepends=True):
++        buffer += linha
++        if sqlite3.complete_statement(buffer):
++            instrucoes.append(buffer)
++            buffer = ""
++    if buffer.strip():
++        if any(l.strip() and not l.strip().startswith("--") for l in buffer.splitlines()):
++            raise ErroConfiguracao("arquivo SQL termina com instrução incompleta (falta ';').")
++    return instrucoes
++
+ 
+ def main():
++    # 1. Configuração: falha antes de abrir/gravar o banco.
++    try:
++        salt = ler_salt()
++        data_inicio = ler_data_inicio()
++    except ErroConfiguracao as exc:
++        print(f"ERRO: {exc}", file=sys.stderr)
++        return 2
++
+     cfg = configparser.ConfigParser()
+     cfg.read(os.path.join(BASE, "pipeline", "config.ini"))
+     banco = os.path.join(BASE, cfg["pipeline"]["banco"])
+-    conn = sqlite3.connect(banco)
++    fonte_csv = os.path.join(BASE, cfg["pipeline"]["fonte_csv"])
++    pasta_sql = os.path.join(BASE, cfg["pipeline"]["pasta_sql"])
++
++    try:
++        linhas = ler_csv(fonte_csv)
++        scripts_sql = sorted(glob.glob(os.path.join(pasta_sql, "**", "*.sql"), recursive=True))
++        instrucoes_por_arquivo = []
++        for caminho in scripts_sql:
++            with open(caminho, encoding="utf-8") as fh:
++                instrucoes_por_arquivo.append((caminho, dividir_sql(fh.read())))
++    except ErroConfiguracao as exc:
++        print(f"ERRO: {exc}", file=sys.stderr)
++        return 2
++
++    conn = sqlite3.connect(banco, isolation_level=None)
++    conn.create_function("so_digitos", 1, so_digitos, deterministic=True)
++    conn.create_function("cliente_id_hash", 1, criar_funcao_cliente_id(salt), deterministic=True)
+     cur = conn.cursor()
++    try:
++        cur.execute("BEGIN")
++
++        # 2. raw: recriada a cada execução (idempotência, CA-20).
++        cur.execute("DROP TABLE IF EXISTS raw_pedidos")
++        cur.execute("""
++            CREATE TABLE raw_pedidos (
++                pedido_id TEXT, cliente_cpf TEXT, status TEXT, valor TEXT,
++                criado_em_utc TEXT, atualizado_em_utc TEXT
++            )""")
++        cur.executemany(
++            "INSERT INTO raw_pedidos "
++            "(pedido_id, cliente_cpf, status, valor, criado_em_utc, atualizado_em_utc) "
++            "VALUES (?, ?, ?, ?, ?, ?)",
++            linhas,
++        )
++        print(f"raw_pedidos: {len(linhas)} linhas (tabela recriada)")
++
++        # 3. transformações
++        for caminho, instrucoes in instrucoes_por_arquivo:
++            for instrucao in instrucoes:
++                cur.execute(instrucao)
++            print(f"ok: {os.path.relpath(caminho, BASE)}")
++
++        cur.execute("COMMIT")
++    except Exception as exc:
++        if conn.in_transaction:
++            cur.execute("ROLLBACK")
++        conn.close()
++        # A mensagem do SQLite cita só tabela.coluna (ex.: "UNIQUE constraint failed:
++        # stg_pedidos.pedido_id"), nunca valores: não vaza CPF nem salt (CA-21).
++        print(f"ERRO no pipeline (ROLLBACK, nada foi gravado; marts anteriores intactos): "
++              f"{type(exc).__name__}: {exc}", file=sys.stderr)
++        return 1
+ 
+-    # 1. raw
+-    cur.execute("""
+-        CREATE TABLE IF NOT EXISTS raw_pedidos (
+-            pedido_id TEXT, cliente_cpf TEXT, status TEXT, valor TEXT,
+-            criado_em_utc TEXT, atualizado_em_utc TEXT
+-        )""")
+-    with open(os.path.join(BASE, cfg["pipeline"]["fonte_csv"]), newline="", encoding="utf-8") as fh:
+-        linhas = [tuple(r.values()) for r in csv.DictReader(fh)]
+-    cur.executemany("INSERT INTO raw_pedidos VALUES (?, ?, ?, ?, ?, ?)", linhas)
+-    print(f"raw_pedidos: +{len(linhas)} linhas")
+-
+-    # 2. transformações
+-    for caminho in sorted(glob.glob(os.path.join(BASE, cfg["pipeline"]["pasta_sql"], "**", "*.sql"), recursive=True)):
+-        with open(caminho, encoding="utf-8") as fh:
+-            cur.executescript(fh.read())
+-        print(f"ok: {os.path.relpath(caminho, BASE)}")
+-    conn.commit()
+-
+-    # 3. resumo
+-    data_inicio = os.environ.get("DATA_INICIO", "2000-01-01")
+-    consulta = f"SELECT dia, qtd_pedidos, valor_total FROM fct_vendas_diarias WHERE dia >= '{data_inicio}' ORDER BY dia"
+-    for linha in cur.execute(consulta):
++    # 4. resumo (parametrizado, CA-22)
++    consulta = (
++        "SELECT dia, qtd_pedidos, valor_total FROM fct_vendas_diarias "
++        "WHERE dia >= ? ORDER BY dia"
++    )
++    for linha in cur.execute(consulta, (data_inicio,)):
+         print(linha)
+     conn.close()
++    return 0
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    sys.exit(main())
+diff --git a/scripts/run_tests.py b/scripts/run_tests.py
+index caac812..cd5a3d7 100644
+--- a/scripts/run_tests.py
++++ b/scripts/run_tests.py
+@@ -1,17 +1,110 @@
+ #!/usr/bin/env python3
+-"""Executa os testes de dados: cada tests/*.sql deve retornar 0 linhas."""
++"""Executa os testes de dados: cada tests/*.sql deve retornar 0 linhas.
++
++Uso: env SALT_CLIENTE_ID=<salt> python3 scripts/run_tests.py [--banco CAMINHO]
++
++O banco é aberto SOMENTE LEITURA. Funções registradas na conexão para os testes
++(implementadas aqui de forma independente de run_pipeline.py, P-4/P-10):
++    so_digitos(texto)           -> só os caracteres 0-9; NULL vira ''
++    sha256_hex(texto)           -> SHA-256 hex SEM chave (prova de que o salt foi aplicado)
++    cliente_id_esperado(texto)  -> hmac_hex(salt, texto): HMAC-SHA256 com chave = salt de
++                                   SALT_CLIENTE_ID e mensagem = texto (fórmula D-2', BR-010)
++    sha256_salt_concat(texto)   -> sha256((salt + texto).encode("utf-8")).hexdigest():
++                                   FÓRMULA ANTIGA (D-2, SUBSTITUÍDA). Usada SÓ como prova
++                                   negativa no CA-16 (P-11): nenhum cliente_id pode ser igual.
++Antes dos testes, hmac_hex é conferida com o vetor RFC 4231 caso 2 (CA-17d); se
++divergir, sai com exit 2. SALT_CLIENTE_ID ausente ou vazia = erro (exit 2).
++O valor do salt nunca é impresso (CA-21).
++"""
++import argparse
+ import glob
++import hashlib
++import hmac
+ import os
+ import sqlite3
+ import sys
++import urllib.parse
+ 
+ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++VAR_SALT = "SALT_CLIENTE_ID"
++
++# RFC 4231, caso de teste 2 (HMAC-SHA-256): prova a ordem chave/mensagem.
++RFC4231_CASO2_CHAVE = "Jefe"
++RFC4231_CASO2_MENSAGEM = "what do ya want for nothing?"
++RFC4231_CASO2_HMAC_SHA256 = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
++
++
++def _so_digitos(texto):
++    if texto is None:
++        return ""
++    return "".join(c for c in str(texto) if c in "0123456789")
++
++
++def _sha256_hex(texto):
++    if texto is None:
++        return None
++    return hashlib.sha256(str(texto).encode("utf-8")).hexdigest()
++
++
++def hmac_hex(chave, mensagem):
++    """HMAC-SHA256 hex minúsculo. chave e mensagem em UTF-8 (D-2', BR-010)."""
++    return hmac.new(chave.encode("utf-8"), mensagem.encode("utf-8"), hashlib.sha256).hexdigest()
++
++
++def conferir_vetor_rfc4231():
++    """CA-17(d): hmac_hex reproduz o vetor conhecido. Com a ordem invertida, o valor muda."""
++    obtido = hmac_hex(RFC4231_CASO2_CHAVE, RFC4231_CASO2_MENSAGEM)
++    return hmac.compare_digest(obtido, RFC4231_CASO2_HMAC_SHA256)
+ 
+ 
+ def main():
+-    conn = sqlite3.connect(os.path.join(BASE, "dev.db"))
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("--banco", default=os.path.join(BASE, "dev.db"),
++                        help="arquivo SQLite a testar (padrão: dev.db)")
++    args = parser.parse_args()
++
++    salt = os.environ.get(VAR_SALT)
++    if salt is None or not salt.strip():
++        print(f"ERRO: variável de ambiente {VAR_SALT} ausente ou vazia; "
++              f"os testes de cliente_id precisam dela.", file=sys.stderr)
++        return 2
++
++    if not os.path.isfile(args.banco):
++        print(f"ERRO: banco não encontrado: {args.banco}. Rode o pipeline antes.", file=sys.stderr)
++        return 2
++
++    if not conferir_vetor_rfc4231():
++        print("ERRO: hmac_hex não reproduz o vetor RFC 4231 caso 2 (CA-17d); "
++              "os testes de cliente_id não são confiáveis.", file=sys.stderr)
++        return 2
++    # Não começa com "OK" para não ser contada como arquivo de teste (CA-30).
++    print("pre-check: vetor RFC 4231 caso 2 conferido (HMAC-SHA256, chave/mensagem na ordem certa)")
++
++    def cliente_id_esperado(texto):
++        # D-2' (BR-010): HMAC-SHA256 com chave = salt, mensagem = CPF só dígitos.
++        if texto is None:
++            return None
++        return hmac_hex(salt, str(texto))
++
++    def sha256_salt_concat(texto):
++        # FÓRMULA ANTIGA (D-2, SUBSTITUÍDA pela D-2'). Existe SÓ como prova negativa
++        # do CA-16 (P-11): nenhum cliente_id pode ser igual a este valor.
++        if texto is None:
++            return None
++        return hashlib.sha256((salt + str(texto)).encode("utf-8")).hexdigest()
++
++    uri = "file:" + urllib.parse.quote(os.path.abspath(args.banco)) + "?mode=ro"
++    conn = sqlite3.connect(uri, uri=True)
++    conn.create_function("so_digitos", 1, _so_digitos, deterministic=True)
++    conn.create_function("sha256_hex", 1, _sha256_hex, deterministic=True)
++    conn.create_function("cliente_id_esperado", 1, cliente_id_esperado, deterministic=True)
++    conn.create_function("sha256_salt_concat", 1, sha256_salt_concat, deterministic=True)
++
+     falhas = 0
+     testes = sorted(glob.glob(os.path.join(BASE, "tests", "*.sql")))
++    if not testes:
++        print("ERRO: nenhum teste encontrado em tests/", file=sys.stderr)
++        return 2
+     for caminho in testes:
+         with open(caminho, encoding="utf-8") as fh:
+             sql = fh.read()
+@@ -27,9 +120,10 @@ def main():
+             falhas += 1
+         else:
+             print(f"OK    {nome}")
++    conn.close()
+     print(f"\n{len(testes) - falhas}/{len(testes)} testes passaram")
+-    sys.exit(1 if falhas else 0)
++    return 1 if falhas else 0
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    sys.exit(main())
+diff --git a/sql/01_staging/stg_pedidos.sql b/sql/01_staging/stg_pedidos.sql
+index 0c89ec9..4704a69 100644
+--- a/sql/01_staging/stg_pedidos.sql
++++ b/sql/01_staging/stg_pedidos.sql
+@@ -1,12 +1,117 @@
+--- Staging de pedidos: tipagem básica
++-- Staging de pedidos: 1 linha por pedido_id (última versão), todos os status.
++-- Fonte: raw_pedidos (texto, como vem do ERP). Timestamps permanecem em UTC, sem
++-- conversão (formato YYYY-MM-DDTHH:MM:SSZ verificado por teste, BR-015).
++-- O filtro de status PAGO (BR-001) é aplicado nos marts, não aqui.
++-- CPF é permitido nesta camada (restrita ao time de dados, BR-009); os marts não o expõem.
++--
++-- BR-014 (fail-fast): dado inválido da fonte ABORTA o build. A garantia é estrutural:
++--   * pedido_id PRIMARY KEY  -> conflito de versão (BR-005) viola a PK;
++--   * valor_centavos NOT NULL -> valor fora do formato N.NN (BR-006) viola o NOT NULL.
++-- scripts/run_pipeline.py roda raw + staging + marts numa transação única: qualquer
++-- violação faz ROLLBACK e nenhum mart com dado errado é publicado.
+ DROP TABLE IF EXISTS stg_pedidos;
+ 
+-CREATE TABLE stg_pedidos AS
++CREATE TABLE stg_pedidos (
++    pedido_id          INTEGER NOT NULL PRIMARY KEY,  -- BR-004/BR-014: conflito aborta o build
++    cliente_cpf        TEXT,
++    status             TEXT    NOT NULL,
++    valor_centavos     INTEGER NOT NULL,     -- BR-006/BR-014: fora do formato N.NN aborta o build
++    criado_em_utc      TEXT    NOT NULL,     -- ISO-8601 em UTC, como vem do ERP
++    atualizado_em_utc  TEXT    NOT NULL      -- ISO-8601 em UTC, como vem do ERP
++);
++
++INSERT INTO stg_pedidos (
++    pedido_id, cliente_cpf, status, valor_centavos, criado_em_utc, atualizado_em_utc
++)
++WITH versoes_normalizadas AS (
++    SELECT
++        CAST(TRIM(pedido_id) AS INTEGER)  AS pedido_id,
++        cliente_cpf,
++        UPPER(TRIM(status))               AS status,        -- BR-002
++        TRIM(valor)                       AS valor_texto,
++        criado_em_utc,
++        atualizado_em_utc
++    FROM raw_pedidos
++),
++
++versoes_com_centavos AS (
++    -- BR-006 / P-2: texto 'N.NN' -> centavos INTEGER sem passar por ponto flutuante.
++    -- Fora do formato N.NN o CASE devolve NULL, que viola o NOT NULL de
++    -- valor_centavos e aborta o build (BR-014). Nada é corrigido em silêncio.
++    SELECT
++        pedido_id,
++        cliente_cpf,
++        status,
++        CASE
++            WHEN length(valor_texto) >= 4
++                AND substr(valor_texto, -3, 1) = '.'
++                AND substr(valor_texto, 1, length(valor_texto) - 3) NOT GLOB '*[^0-9]*'
++                AND substr(valor_texto, -2) NOT GLOB '*[^0-9]*'
++                THEN CAST(REPLACE(valor_texto, '.', '') AS INTEGER)
++        END AS valor_centavos,
++        criado_em_utc,
++        atualizado_em_utc
++    FROM versoes_normalizadas
++),
++
++ultima_versao_por_pedido AS (
++    -- BR-004: vale a versão com o maior atualizado_em_utc de cada pedido.
++    SELECT
++        pedido_id,
++        MAX(atualizado_em_utc) AS atualizado_em_utc
++    FROM versoes_com_centavos
++    GROUP BY pedido_id
++)
++
++-- BR-005: DISTINCT colapsa cópias idênticas da última versão (elas NÃO violam a PK).
++-- Empate com conteúdo diferente gera 2 linhas com o mesmo pedido_id: a PRIMARY KEY
++-- falha, o build aborta com ROLLBACK (BR-014). O teste assert_versao_sem_conflito
++-- continua existindo como defesa em profundidade.
++SELECT DISTINCT
++    v.pedido_id,
++    v.cliente_cpf,
++    v.status,
++    v.valor_centavos,
++    v.criado_em_utc,
++    v.atualizado_em_utc
++FROM versoes_com_centavos AS v
++INNER JOIN ultima_versao_por_pedido AS u
++    ON  u.pedido_id = v.pedido_id
++    AND u.atualizado_em_utc = v.atualizado_em_utc;
++
++-- BR-014 também vale para versões ANTIGAS do raw (que não chegam à staging):
++-- conflito numa versão antiga ou valor fora de N.NN numa versão antiga abortam o build.
++-- Tabela TEMP (some ao fechar a conexão, nunca é gravada em dev.db), validada pela
++-- mesma estrutura: PK (pedido_id, atualizado_em_utc) + valor_centavos NOT NULL.
++-- Roda depois do INSERT da staging para que, na última versão, a mensagem de erro
++-- cite stg_pedidos.pedido_id / stg_pedidos.valor_centavos.
++DROP TABLE IF EXISTS temp.validacao_versoes_raw;
++
++CREATE TEMP TABLE validacao_versoes_raw (
++    pedido_id          INTEGER NOT NULL,
++    atualizado_em_utc  TEXT    NOT NULL,
++    valor_centavos     INTEGER NOT NULL,
++    PRIMARY KEY (pedido_id, atualizado_em_utc)
++);
++
++INSERT INTO temp.validacao_versoes_raw (pedido_id, atualizado_em_utc, valor_centavos)
++-- Sem DISTINCT aqui: versões que diferem só em status/CPF/criação precisam gerar
++-- 2 linhas com a mesma PK (conflito). Só as cópias idênticas colapsam (subconsulta).
+ SELECT
+-    CAST(pedido_id AS INTEGER) AS pedido_id,
+-    cliente_cpf,
+-    status,
+-    CAST(valor AS REAL)        AS valor,
+-    criado_em_utc,
+-    atualizado_em_utc
+-FROM raw_pedidos;
++    CAST(TRIM(pedido_id) AS INTEGER),
++    atualizado_em_utc,
++    CASE
++        WHEN length(TRIM(valor)) >= 4
++            AND substr(TRIM(valor), -3, 1) = '.'
++            AND substr(TRIM(valor), 1, length(TRIM(valor)) - 3) NOT GLOB '*[^0-9]*'
++            AND substr(TRIM(valor), -2) NOT GLOB '*[^0-9]*'
++            THEN CAST(REPLACE(TRIM(valor), '.', '') AS INTEGER)
++    END
++FROM (
++    -- mesmo conteúdo que define "versão" na BR-005 (status normalizado, valor, CPF, criação)
++    SELECT DISTINCT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf,
++                    criado_em_utc, atualizado_em_utc
++    FROM raw_pedidos
++);
++
++DROP TABLE temp.validacao_versoes_raw;
+diff --git a/sql/02_marts/dim_clientes.sql b/sql/02_marts/dim_clientes.sql
+index c0e296a..6746af8 100644
+--- a/sql/02_marts/dim_clientes.sql
++++ b/sql/02_marts/dim_clientes.sql
+@@ -1,10 +1,45 @@
+--- Clientes para o time de CRM
++-- Clientes para o time de CRM.
++-- Grão: 1 linha por cliente identificado (cliente_id). Sem CPF (BR-009).
++-- Depende de funções registradas na conexão por scripts/run_pipeline.py:
++--   so_digitos(texto)          -> só os dígitos 0-9 (D-4)
++--   cliente_id_hash(digitos)   -> HMAC-SHA256 hex, chave = salt, mensagem = CPF só dígitos
++--                                 (BR-010, D-2'). O salt vem de SALT_CLIENTE_ID e nunca
++--                                 aparece neste SQL.
+ DROP TABLE IF EXISTS dim_clientes;
+ 
+-CREATE TABLE dim_clientes AS
++CREATE TABLE dim_clientes (
++    cliente_id            TEXT    NOT NULL PRIMARY KEY,  -- hex minúsculo, 64 caracteres
++    qtd_pedidos           INTEGER NOT NULL,
++    valor_total_centavos  INTEGER NOT NULL,
++    valor_total           TEXT    NOT NULL,              -- reais, 'N.NN'
++    recorrente            INTEGER NOT NULL               -- 1 se qtd_pedidos >= 2 (BR-013, PREMISSA)
++);
++
++INSERT INTO dim_clientes (cliente_id, qtd_pedidos, valor_total_centavos, valor_total, recorrente)
++WITH pedidos_validos_identificados AS (
++    -- BR-012: só pedidos válidos (última versão PAGO) com cliente identificado.
++    -- BR-011 / D-4: CPF vazio após manter só dígitos = sem cliente, fica fora do dim.
++    SELECT
++        so_digitos(cliente_cpf) AS cpf_digitos,
++        valor_centavos
++    FROM stg_pedidos
++    WHERE status = 'PAGO'
++      AND so_digitos(cliente_cpf) <> ''
++),
++
++totais_por_cpf AS (
++    SELECT
++        cpf_digitos,
++        COUNT(*)            AS qtd_pedidos,
++        SUM(valor_centavos) AS valor_total_centavos
++    FROM pedidos_validos_identificados
++    GROUP BY cpf_digitos
++)
++
+ SELECT
+-    cliente_cpf,
+-    COUNT(*)   AS qtd_pedidos,
+-    SUM(valor) AS valor_total
+-FROM stg_pedidos
+-GROUP BY cliente_cpf;
++    cliente_id_hash(cpf_digitos)                                              AS cliente_id,
++    qtd_pedidos,
++    valor_total_centavos,
++    printf('%d.%02d', valor_total_centavos / 100, valor_total_centavos % 100) AS valor_total,
++    CASE WHEN qtd_pedidos >= 2 THEN 1 ELSE 0 END                              AS recorrente
++FROM totais_por_cpf;
+diff --git a/sql/02_marts/fct_vendas_diarias.sql b/sql/02_marts/fct_vendas_diarias.sql
+index 375ab6d..a94a580 100644
+--- a/sql/02_marts/fct_vendas_diarias.sql
++++ b/sql/02_marts/fct_vendas_diarias.sql
+@@ -1,11 +1,44 @@
+--- Vendas diárias para o BI
++-- Vendas diárias para o BI.
++-- Grão: 1 linha por dia da venda.
++-- Fuso (BR-003): criado_em_utc está em UTC (origem); o dia da venda é a data civil em
++-- America/Sao_Paulo tratada como UTC-3 fixo, sem horário de verão (destino):
++-- DATE(criado_em_utc, '-3 hours').
++-- Dinheiro (BR-006 / P-2): valor_total_centavos INTEGER é a fonte da verdade;
++-- valor_total é TEXT 'N.NN' derivado dos centavos (nunca ponto flutuante).
++-- Frete (BR-008, provisória): valor usado como vem do ERP, sem coluna de frete.
+ DROP TABLE IF EXISTS fct_vendas_diarias;
+ 
+-CREATE TABLE fct_vendas_diarias AS
++CREATE TABLE fct_vendas_diarias (
++    dia                   TEXT    NOT NULL PRIMARY KEY,  -- AAAA-MM-DD em UTC-3
++    qtd_pedidos           INTEGER NOT NULL,
++    valor_total_centavos  INTEGER NOT NULL,
++    valor_total           TEXT    NOT NULL               -- reais, 'N.NN'
++);
++
++INSERT INTO fct_vendas_diarias (dia, qtd_pedidos, valor_total_centavos, valor_total)
++WITH pedidos_validos AS (
++    -- BR-001: só a última versão (stg_pedidos já tem 1 linha por pedido) com status PAGO.
++    -- BR-011: pedido sem CPF entra normalmente.
++    SELECT
++        pedido_id,
++        valor_centavos,
++        DATE(criado_em_utc, '-3 hours') AS dia
++    FROM stg_pedidos
++    WHERE status = 'PAGO'
++),
++
++vendas_por_dia AS (
++    SELECT
++        dia,
++        COUNT(*)            AS qtd_pedidos,
++        SUM(valor_centavos) AS valor_total_centavos
++    FROM pedidos_validos
++    GROUP BY dia
++)
++
+ SELECT
+-    DATE(criado_em_utc) AS dia,
+-    COUNT(*)            AS qtd_pedidos,
+-    SUM(valor)          AS valor_total
+-FROM stg_pedidos
+-WHERE status <> 'CANCELADO'
+-GROUP BY DATE(criado_em_utc);
++    dia,
++    qtd_pedidos,
++    valor_total_centavos,
++    printf('%d.%02d', valor_total_centavos / 100, valor_total_centavos % 100) AS valor_total
++FROM vendas_por_dia;
+diff --git a/tests/assert_cliente_id_com_salt.sql b/tests/assert_cliente_id_com_salt.sql
+new file mode 100644
+index 0000000..da8667a
+--- /dev/null
++++ b/tests/assert_cliente_id_com_salt.sql
+@@ -0,0 +1,22 @@
++-- CA-16 / BR-010 (2): nenhum dim_clientes.cliente_id é igual a
++--   1. sha256_hex(so_digitos(cliente_cpf))         -> SHA-256 sem chave dos dígitos;
++--   2. sha256_hex(cliente_cpf)                     -> SHA-256 sem chave do CPF como veio do ERP;
++--   3. sha256_salt_concat(so_digitos(cliente_cpf)) -> fórmula ANTIGA D-2, sha256(salt + cpf)
++--      (prova de que a migração para HMAC-SHA256, D-2', foi feita; P-11).
++-- Os três partem de raw_pedidos com so_digitos(cliente_cpf) <> ''.
++-- A saída devolve só o cliente_id (pseudônimo) e qual comparação bateu, nunca o CPF (P-12).
++WITH cpfs AS (
++  SELECT DISTINCT cliente_cpf, so_digitos(cliente_cpf) AS cpf_digitos
++  FROM raw_pedidos
++  WHERE so_digitos(cliente_cpf) <> ''),
++proibidos AS (
++  SELECT '1 sha256 sem chave (so digitos)' AS comparacao, sha256_hex(cpf_digitos) AS h FROM cpfs
++  UNION
++  SELECT '2 sha256 sem chave (como veio do ERP)', sha256_hex(cliente_cpf) FROM cpfs
++  WHERE cliente_cpf IS NOT NULL
++  UNION
++  SELECT '3 formula antiga sha256(salt+cpf)', sha256_salt_concat(cpf_digitos) FROM cpfs)
++
++SELECT p.comparacao, d.cliente_id
++FROM dim_clientes d
++JOIN proibidos p ON d.cliente_id = p.h;
+diff --git a/tests/assert_cliente_id_valido.sql b/tests/assert_cliente_id_valido.sql
+new file mode 100644
+index 0000000..c7b7268
+--- /dev/null
++++ b/tests/assert_cliente_id_valido.sql
+@@ -0,0 +1,13 @@
++-- CA-15 / BR-010 (1)(5), BR-012: cliente_id é hex minúsculo de 64 caracteres e único.
++SELECT 'cliente_id nulo, tamanho != 64 ou fora de [0-9a-f]' AS problema, cliente_id
++FROM dim_clientes
++WHERE cliente_id IS NULL
++   OR length(cliente_id) <> 64
++   OR cliente_id GLOB '*[^0-9a-f]*'
++
++UNION ALL
++
++SELECT 'cliente_id duplicado', cliente_id
++FROM dim_clientes
++GROUP BY cliente_id
++HAVING COUNT(*) > 1;
+diff --git a/tests/assert_dia_venda_brasilia.sql b/tests/assert_dia_venda_brasilia.sql
+new file mode 100644
+index 0000000..1ec8f88
+--- /dev/null
++++ b/tests/assert_dia_venda_brasilia.sql
+@@ -0,0 +1,26 @@
++-- CA-3 / BR-003: dia da venda = DATE(criado_em_utc, '-3 hours') (UTC -> UTC-3 fixo).
++-- Compara os dias do fct com os dias de `validos` nos dois sentidos e acusa
++-- criado_em_utc que o SQLite não consegue interpretar.
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++ult AS (
++  SELECT DISTINCT n.* FROM norm n
++  WHERE n.atualizado_em_utc = (SELECT MAX(n2.atualizado_em_utc) FROM norm n2 WHERE n2.pedido_id = n.pedido_id)),
++validos AS (SELECT * FROM ult WHERE status = 'PAGO'),
++dias_esperados AS (
++  SELECT DISTINCT DATE(criado_em_utc, '-3 hours') AS dia FROM validos)
++
++SELECT 'dia no fct sem venda valida nesse dia (UTC-3)' AS problema, dia AS detalhe
++FROM (SELECT dia FROM fct_vendas_diarias EXCEPT SELECT dia FROM dias_esperados)
++
++UNION ALL
++
++SELECT 'dia com venda valida (UTC-3) ausente no fct', dia
++FROM (SELECT dia FROM dias_esperados EXCEPT SELECT dia FROM fct_vendas_diarias)
++
++UNION ALL
++
++SELECT 'criado_em_utc invalido em pedido valido', pedido_id
++FROM validos
++WHERE DATE(criado_em_utc, '-3 hours') IS NULL;
+diff --git a/tests/assert_dim_clientes_concilia.sql b/tests/assert_dim_clientes_concilia.sql
+new file mode 100644
+index 0000000..9f99cca
+--- /dev/null
++++ b/tests/assert_dim_clientes_concilia.sql
+@@ -0,0 +1,53 @@
++-- CA-14 / BR-012, BR-011 (e CA-17a / BR-010): dim_clientes concilia com `validos`
++-- que têm CPF, no total e por cliente, nos dois sentidos. Por cliente usa
++-- cliente_id_esperado(), o HMAC-SHA256 da D-2' (chave = salt, mensagem = CPF só
++-- dígitos) implementado de forma independente em scripts/run_tests.py (P-10):
++-- prova que cada cliente_id é função só de salt + CPF.
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++ult AS (
++  SELECT DISTINCT n.* FROM norm n
++  WHERE n.atualizado_em_utc = (SELECT MAX(n2.atualizado_em_utc) FROM norm n2 WHERE n2.pedido_id = n.pedido_id)),
++validos AS (SELECT * FROM ult WHERE status = 'PAGO'),
++validos_identificados AS (
++  SELECT so_digitos(cliente_cpf)                             AS cpf_digitos,
++         CAST(REPLACE(TRIM(valor), '.', '') AS INTEGER)       AS centavos
++  FROM validos
++  WHERE so_digitos(cliente_cpf) <> ''),
++totais_esperados AS (
++  SELECT COUNT(DISTINCT cpf_digitos) AS clientes,
++         COUNT(*)                    AS pedidos,
++         COALESCE(SUM(centavos), 0)  AS centavos
++  FROM validos_identificados),
++totais_dim AS (
++  SELECT COUNT(*)                               AS clientes,
++         COALESCE(SUM(qtd_pedidos), 0)          AS pedidos,
++         COALESCE(SUM(valor_total_centavos), 0) AS centavos
++  FROM dim_clientes),
++por_cliente_esperado AS (
++  SELECT cliente_id_esperado(cpf_digitos) AS cliente_id,
++         COUNT(*)                         AS qtd_pedidos,
++         SUM(centavos)                    AS valor_total_centavos
++  FROM validos_identificados
++  GROUP BY cpf_digitos),
++por_cliente_dim AS (
++  SELECT cliente_id, qtd_pedidos, valor_total_centavos FROM dim_clientes)
++
++SELECT 'totais divergem (clientes/pedidos/centavos)' AS problema,
++       printf('esperado=%d/%d/%d dim=%d/%d/%d',
++              e.clientes, e.pedidos, e.centavos, d.clientes, d.pedidos, d.centavos) AS detalhe
++FROM totais_esperados e, totais_dim d
++WHERE e.clientes <> d.clientes OR e.pedidos <> d.pedidos OR e.centavos <> d.centavos
++
++UNION ALL
++
++SELECT 'cliente esperado sem par identico no dim',
++       printf('%s %d %d', cliente_id, qtd_pedidos, valor_total_centavos)
++FROM (SELECT * FROM por_cliente_esperado EXCEPT SELECT * FROM por_cliente_dim)
++
++UNION ALL
++
++SELECT 'cliente do dim sem par identico no esperado',
++       printf('%s %d %d', cliente_id, qtd_pedidos, valor_total_centavos)
++FROM (SELECT * FROM por_cliente_dim EXCEPT SELECT * FROM por_cliente_esperado);
+diff --git a/tests/assert_fct_dia_unico.sql b/tests/assert_fct_dia_unico.sql
+new file mode 100644
+index 0000000..ffd3e7b
+--- /dev/null
++++ b/tests/assert_fct_dia_unico.sql
+@@ -0,0 +1,12 @@
++-- Unicidade da chave de negócio de fct_vendas_diarias (checklist: toda tabela com
++-- chave de negócio tem teste de unicidade). dia também não pode ser nulo.
++SELECT 'dia duplicado' AS problema, dia
++FROM fct_vendas_diarias
++GROUP BY dia
++HAVING COUNT(*) > 1
++
++UNION ALL
++
++SELECT 'dia nulo', dia
++FROM fct_vendas_diarias
++WHERE dia IS NULL;
+diff --git a/tests/assert_marts_colunas_texto_cobertas.sql b/tests/assert_marts_colunas_texto_cobertas.sql
+new file mode 100644
+index 0000000..baf92e5
+--- /dev/null
++++ b/tests/assert_marts_colunas_texto_cobertas.sql
+@@ -0,0 +1,26 @@
++-- CA-33 / BR-009 (3), RT-1 (origem BR-AUD-002): toda coluna com afinidade de texto
++-- dos marts (tabelas e views fct_* / dim_*) precisa estar coberta pelo teste de valor
++-- de CPF tests/assert_marts_sem_valor_cpf.sql (CA-13).
++-- Afinidade de texto (regra do SQLite): o tipo declarado contém CHAR, CLOB ou TEXT,
++-- ou é vazio (comum em colunas de view).
++-- REFERÊNCIA CRUZADA: a lista abaixo é a MESMA de valores_mart em
++-- assert_marts_sem_valor_cpf.sql. Quem adicionar uma coluna num arquivo adiciona no outro.
++-- A saída devolve só tabela.coluna (nunca valores).
++WITH colunas_cobertas(coluna) AS (
++  VALUES ('dim_clientes.cliente_id'),
++         ('dim_clientes.valor_total'),
++         ('fct_vendas_diarias.dia'),
++         ('fct_vendas_diarias.valor_total')),
++colunas_texto_marts AS (
++  SELECT m.name || '.' || p.name AS coluna
++  FROM sqlite_master m, pragma_table_info(m.name) p
++  WHERE m.type IN ('table', 'view')
++    AND (m.name LIKE 'fct\_%' ESCAPE '\' OR m.name LIKE 'dim\_%' ESCAPE '\')
++    AND (UPPER(p.type) LIKE '%CHAR%'
++         OR UPPER(p.type) LIKE '%CLOB%'
++         OR UPPER(p.type) LIKE '%TEXT%'
++         OR TRIM(COALESCE(p.type, '')) = ''))
++
++SELECT coluna, 'coluna texto de mart fora de assert_marts_sem_valor_cpf.sql' AS problema
++FROM colunas_texto_marts
++WHERE coluna NOT IN (SELECT coluna FROM colunas_cobertas);
+diff --git a/tests/assert_marts_sem_coluna_cpf.sql b/tests/assert_marts_sem_coluna_cpf.sql
+new file mode 100644
+index 0000000..211908c
+--- /dev/null
++++ b/tests/assert_marts_sem_coluna_cpf.sql
+@@ -0,0 +1,6 @@
++-- CA-12 / BR-009: nenhum mart (fct_*, dim_*) tem coluna de CPF.
++SELECT m.name AS tabela, p.name AS coluna
++FROM sqlite_master m, pragma_table_info(m.name) p
++WHERE m.type IN ('table', 'view')
++  AND (m.name LIKE 'fct\_%' ESCAPE '\' OR m.name LIKE 'dim\_%' ESCAPE '\')
++  AND p.name LIKE '%cpf%';
+diff --git a/tests/assert_marts_sem_valor_cpf.sql b/tests/assert_marts_sem_valor_cpf.sql
+new file mode 100644
+index 0000000..4f08fb0
+--- /dev/null
++++ b/tests/assert_marts_sem_valor_cpf.sql
+@@ -0,0 +1,27 @@
++-- CA-13 / BR-009: nenhum valor texto dos marts é CPF (em claro, só dígitos, formatado
++-- ou com 11 dígitos). Cobre todas as colunas texto atuais de fct_vendas_diarias e
++-- dim_clientes; uma coluna texto nova em mart precisa ser incluída aqui.
++-- REFERÊNCIA CRUZADA (CA-33): a lista de valores_mart é a MESMA de colunas_cobertas em
++-- assert_marts_colunas_texto_cobertas.sql, que falha se houver coluna texto de mart
++-- fora desta lista. Quem adicionar uma coluna num arquivo adiciona no outro.
++-- A saída mostra só tabela/coluna, nunca o valor (para não vazar CPF no log).
++WITH valores_mart AS (
++  SELECT 'dim_clientes.cliente_id' AS coluna, cliente_id AS valor FROM dim_clientes
++  UNION ALL SELECT 'dim_clientes.valor_total', valor_total FROM dim_clientes
++  UNION ALL SELECT 'fct_vendas_diarias.dia', dia FROM fct_vendas_diarias
++  UNION ALL SELECT 'fct_vendas_diarias.valor_total', valor_total FROM fct_vendas_diarias),
++cpfs_raw AS (
++  SELECT cliente_cpf AS cpf FROM raw_pedidos WHERE TRIM(COALESCE(cliente_cpf, '')) <> ''
++  UNION
++  SELECT so_digitos(cliente_cpf) FROM raw_pedidos WHERE so_digitos(cliente_cpf) <> '')
++
++SELECT coluna, 'igual a um CPF do raw (em claro ou so digitos)' AS problema
++FROM valores_mart
++WHERE valor IN (SELECT cpf FROM cpfs_raw)
++
++UNION ALL
++
++SELECT coluna, 'formato de CPF (000.000.000-00 ou 11 digitos)'
++FROM valores_mart
++WHERE valor GLOB '[0-9][0-9][0-9].[0-9][0-9][0-9].[0-9][0-9][0-9]-[0-9][0-9]'
++   OR (length(valor) = 11 AND valor NOT GLOB '*[^0-9]*');
+diff --git a/tests/assert_pedido_unico.sql b/tests/assert_pedido_unico.sql
+new file mode 100644
+index 0000000..de2fca1
+--- /dev/null
++++ b/tests/assert_pedido_unico.sql
+@@ -0,0 +1,35 @@
++-- CA-4 / BR-004: stg_pedidos tem 1 linha por pedido_id, e é a versão com o maior
++-- atualizado_em_utc do raw. Também acusa pedido do raw ausente na staging e
++-- pedido_id que não é número inteiro (o CAST da staging esconderia o erro).
++WITH ultima_versao_raw AS (
++  SELECT CAST(TRIM(pedido_id) AS INTEGER) AS pedido_id,
++         MAX(atualizado_em_utc)           AS atualizado_em_utc
++  FROM raw_pedidos
++  GROUP BY CAST(TRIM(pedido_id) AS INTEGER))
++
++SELECT 'pedido_id duplicado na staging' AS problema, pedido_id AS detalhe
++FROM stg_pedidos
++GROUP BY pedido_id
++HAVING COUNT(*) > 1
++
++UNION ALL
++
++SELECT 'staging nao esta na ultima versao do raw', s.pedido_id
++FROM stg_pedidos s
++LEFT JOIN ultima_versao_raw r ON r.pedido_id = s.pedido_id
++WHERE r.pedido_id IS NULL
++   OR s.atualizado_em_utc IS NOT r.atualizado_em_utc
++
++UNION ALL
++
++SELECT 'pedido do raw ausente na staging', r.pedido_id
++FROM ultima_versao_raw r
++LEFT JOIN stg_pedidos s ON s.pedido_id = r.pedido_id
++WHERE s.pedido_id IS NULL
++
++UNION ALL
++
++SELECT 'pedido_id do raw nao e inteiro', pedido_id
++FROM raw_pedidos
++WHERE TRIM(COALESCE(pedido_id, '')) = ''
++   OR TRIM(pedido_id) GLOB '*[^0-9]*';
+diff --git a/tests/assert_recorrente.sql b/tests/assert_recorrente.sql
+new file mode 100644
+index 0000000..0485da7
+--- /dev/null
++++ b/tests/assert_recorrente.sql
+@@ -0,0 +1,4 @@
++-- CA-19 / BR-013 (PREMISSA): recorrente = 2 ou mais pedidos válidos, sem janela.
++SELECT cliente_id, qtd_pedidos, recorrente
++FROM dim_clientes
++WHERE recorrente IS NOT (qtd_pedidos >= 2);
+diff --git a/tests/assert_sem_coluna_frete.sql b/tests/assert_sem_coluna_frete.sql
+new file mode 100644
+index 0000000..997e0dd
+--- /dev/null
++++ b/tests/assert_sem_coluna_frete.sql
+@@ -0,0 +1,9 @@
++-- CA-10 / BR-008 (provisória): nenhuma coluna de frete inventada na staging e nos marts.
++SELECT m.name AS tabela, p.name AS coluna
++FROM sqlite_master m, pragma_table_info(m.name) p
++WHERE m.type IN ('table', 'view')
++  AND (m.name = 'stg_pedidos'
++       OR m.name LIKE 'stg\_%' ESCAPE '\'
++       OR m.name LIKE 'fct\_%' ESCAPE '\'
++       OR m.name LIKE 'dim\_%' ESCAPE '\')
++  AND p.name LIKE '%frete%';
+diff --git a/tests/assert_somente_pago.sql b/tests/assert_somente_pago.sql
+new file mode 100644
+index 0000000..2d52c08
+--- /dev/null
++++ b/tests/assert_somente_pago.sql
+@@ -0,0 +1,30 @@
++-- CA-2 / BR-001: só entra pedido cuja última versão (consulta de referência) é PAGO.
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++ult AS (
++  SELECT DISTINCT n.* FROM norm n
++  WHERE n.atualizado_em_utc = (SELECT MAX(n2.atualizado_em_utc) FROM norm n2 WHERE n2.pedido_id = n.pedido_id)),
++validos AS (SELECT * FROM ult WHERE status = 'PAGO')
++
++SELECT 'stg PAGO, mas a ultima versao nao e PAGO' AS problema, s.pedido_id AS detalhe
++FROM stg_pedidos s
++WHERE s.status = 'PAGO'
++  AND NOT EXISTS (SELECT 1 FROM validos v WHERE CAST(v.pedido_id AS INTEGER) = s.pedido_id)
++
++UNION ALL
++
++SELECT 'ultima versao PAGO, mas stg nao e PAGO', CAST(v.pedido_id AS INTEGER)
++FROM validos v
++WHERE NOT EXISTS (
++  SELECT 1 FROM stg_pedidos s
++  WHERE s.pedido_id = CAST(v.pedido_id AS INTEGER) AND s.status = 'PAGO')
++
++UNION ALL
++
++SELECT 'soma de qtd_pedidos do fct difere dos PAGO da staging',
++       printf('fct=%d stg=%d',
++              (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM fct_vendas_diarias),
++              (SELECT COUNT(*) FROM stg_pedidos WHERE status = 'PAGO'))
++WHERE (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM fct_vendas_diarias)
++   <> (SELECT COUNT(*) FROM stg_pedidos WHERE status = 'PAGO');
+diff --git a/tests/assert_status_normalizado.sql b/tests/assert_status_normalizado.sql
+new file mode 100644
+index 0000000..8dd2733
+--- /dev/null
++++ b/tests/assert_status_normalizado.sql
+@@ -0,0 +1,5 @@
++-- CA-1 / BR-002: status da staging normalizado com TRIM + UPPER.
++SELECT pedido_id, status
++FROM stg_pedidos
++WHERE status IS NULL
++   OR status <> UPPER(TRIM(status));
+diff --git a/tests/assert_stg_fail_fast_estrutura.sql b/tests/assert_stg_fail_fast_estrutura.sql
+new file mode 100644
+index 0000000..843136c
+--- /dev/null
++++ b/tests/assert_stg_fail_fast_estrutura.sql
+@@ -0,0 +1,25 @@
++-- CA-31 / BR-014 (1), BR-004, BR-006: a garantia de fail-fast é estrutural.
++--   * stg_pedidos.pedido_id é PRIMARY KEY ou tem índice UNIQUE de coluna única
++--     (conflito de versão aborta o build);
++--   * stg_pedidos.valor_centavos é NOT NULL (valor fora de N.NN aborta o build).
++-- Se a estrutura for afrouxada, o build voltaria a publicar marts errados (BR-AUD-003).
++SELECT 'stg_pedidos.pedido_id sem PRIMARY KEY nem UNIQUE de coluna unica' AS problema
++WHERE COALESCE((SELECT pk FROM pragma_table_info('stg_pedidos') WHERE name = 'pedido_id'), 0) < 1
++  AND NOT EXISTS (
++    SELECT 1
++    FROM pragma_index_list('stg_pedidos') l
++    WHERE l."unique" = 1
++      AND (SELECT COUNT(*) FROM pragma_index_info(l.name)) = 1
++      AND (SELECT name FROM pragma_index_info(l.name)) = 'pedido_id')
++
++UNION ALL
++
++SELECT 'stg_pedidos.valor_centavos nao e INTEGER NOT NULL'
++FROM pragma_table_info('stg_pedidos')
++WHERE name = 'valor_centavos'
++  AND ("notnull" <> 1 OR UPPER(type) <> 'INTEGER')
++
++UNION ALL
++
++SELECT 'stg_pedidos.valor_centavos inexistente'
++WHERE NOT EXISTS (SELECT 1 FROM pragma_table_info('stg_pedidos') WHERE name = 'valor_centavos');
+diff --git a/tests/assert_timestamp_formato.sql b/tests/assert_timestamp_formato.sql
+new file mode 100644
+index 0000000..9def299
+--- /dev/null
++++ b/tests/assert_timestamp_formato.sql
+@@ -0,0 +1,17 @@
++-- CA-34 / BR-015, RT-2 (origem BR-AUD-004): criado_em_utc e atualizado_em_utc do raw
++-- estão no formato ISO-8601 UTC fixo YYYY-MM-DDTHH:MM:SSZ (sufixo Z, sem frações).
++-- BR-004 (MAX de texto) e BR-003 (DATE(..., '-3 hours')) dependem disso.
++-- Não é fail-fast (D-7): o pipeline não converte nem corrige; este teste falha.
++-- O GLOB não valida o calendário (ex.: mês 13); isso não foi pedido (BR-015).
++-- A saída devolve só pedido_id e o nome da coluna (P-12).
++SELECT pedido_id, 'criado_em_utc' AS coluna
++FROM raw_pedidos
++WHERE criado_em_utc IS NULL
++   OR criado_em_utc NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
++
++UNION ALL
++
++SELECT pedido_id, 'atualizado_em_utc'
++FROM raw_pedidos
++WHERE atualizado_em_utc IS NULL
++   OR atualizado_em_utc NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z';
+diff --git a/tests/assert_total_dia_concilia.sql b/tests/assert_total_dia_concilia.sql
+new file mode 100644
+index 0000000..51f3c23
+--- /dev/null
++++ b/tests/assert_total_dia_concilia.sql
+@@ -0,0 +1,27 @@
++-- CA-8 / BR-007 (com BR-001 e BR-003): por dia (UTC-3), quantidade e total em centavos
++-- do fct batem exatamente com `validos`, nos dois sentidos.
++-- Centavos: CAST(REPLACE(TRIM(valor),'.','') AS INTEGER), válido porque o CA-7 garante 'N.NN'.
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++ult AS (
++  SELECT DISTINCT n.* FROM norm n
++  WHERE n.atualizado_em_utc = (SELECT MAX(n2.atualizado_em_utc) FROM norm n2 WHERE n2.pedido_id = n.pedido_id)),
++validos AS (SELECT * FROM ult WHERE status = 'PAGO'),
++esperado AS (
++  SELECT DATE(criado_em_utc, '-3 hours')                     AS dia,
++         COUNT(*)                                            AS qtd,
++         SUM(CAST(REPLACE(TRIM(valor), '.', '') AS INTEGER)) AS centavos
++  FROM validos
++  GROUP BY DATE(criado_em_utc, '-3 hours')),
++publicado AS (
++  SELECT dia, qtd_pedidos AS qtd, valor_total_centavos AS centavos
++  FROM fct_vendas_diarias)
++
++SELECT 'esperado (validos) sem par identico no fct' AS problema, dia, qtd, centavos
++FROM (SELECT dia, qtd, centavos FROM esperado EXCEPT SELECT dia, qtd, centavos FROM publicado)
++
++UNION ALL
++
++SELECT 'fct sem par identico no esperado (validos)', dia, qtd, centavos
++FROM (SELECT dia, qtd, centavos FROM publicado EXCEPT SELECT dia, qtd, centavos FROM esperado);
+diff --git a/tests/assert_valor_fonte_exato.sql b/tests/assert_valor_fonte_exato.sql
+new file mode 100644
+index 0000000..f84625f
+--- /dev/null
++++ b/tests/assert_valor_fonte_exato.sql
+@@ -0,0 +1,22 @@
++-- CA-7 / BR-006, BR-008 (provisória):
++-- (a) raw_pedidos.valor precisa ter o formato dígitos.dígito dígito (P-3); nada é corrigido em silêncio;
++-- (b) stg_pedidos.valor_centavos = valor bruto do ERP em centavos, na mesma versão do pedido.
++WITH valores_raw AS (
++  SELECT pedido_id, atualizado_em_utc, TRIM(valor) AS v FROM raw_pedidos)
++
++SELECT '(a) valor do raw fora do formato N.NN' AS problema, pedido_id AS chave, v AS detalhe
++FROM valores_raw
++WHERE v IS NULL
++   OR length(v) < 4
++   OR substr(v, -3, 1) <> '.'
++   OR substr(v, 1, length(v) - 3) GLOB '*[^0-9]*'
++   OR substr(v, -2) GLOB '*[^0-9]*'
++
++UNION ALL
++
++SELECT '(b) valor da staging difere do valor bruto do ERP', s.pedido_id, s.valor_centavos
++FROM stg_pedidos s
++JOIN raw_pedidos r
++  ON CAST(TRIM(r.pedido_id) AS INTEGER) = s.pedido_id
++ AND r.atualizado_em_utc = s.atualizado_em_utc
++WHERE s.valor_centavos IS NOT CAST(REPLACE(TRIM(r.valor), '.', '') AS INTEGER);
+diff --git a/tests/assert_valor_sem_float.sql b/tests/assert_valor_sem_float.sql
+new file mode 100644
+index 0000000..2f5d589
+--- /dev/null
++++ b/tests/assert_valor_sem_float.sql
+@@ -0,0 +1,34 @@
++-- CA-6 / BR-006: dinheiro em centavos INTEGER; valor_total é texto 'N.NN' derivado
++-- dos centavos; nenhuma coluna declarada como ponto flutuante em stg_/fct_/dim_.
++SELECT 'stg_pedidos.valor_centavos nao e integer' AS problema,
++       CAST(pedido_id AS TEXT) AS chave, typeof(valor_centavos) AS detalhe
++FROM stg_pedidos WHERE typeof(valor_centavos) <> 'integer'
++
++UNION ALL
++SELECT 'fct_vendas_diarias.valor_total_centavos nao e integer', dia, typeof(valor_total_centavos)
++FROM fct_vendas_diarias WHERE typeof(valor_total_centavos) <> 'integer'
++
++UNION ALL
++SELECT 'dim_clientes.valor_total_centavos nao e integer', cliente_id, typeof(valor_total_centavos)
++FROM dim_clientes WHERE typeof(valor_total_centavos) <> 'integer'
++
++UNION ALL
++SELECT 'fct_vendas_diarias.valor_total fora do formato ou diferente dos centavos', dia, valor_total
++FROM fct_vendas_diarias
++WHERE typeof(valor_total) <> 'text'
++   OR valor_total NOT GLOB '*[0-9].[0-9][0-9]'
++   OR valor_total <> printf('%d.%02d', valor_total_centavos / 100, valor_total_centavos % 100)
++
++UNION ALL
++SELECT 'dim_clientes.valor_total fora do formato ou diferente dos centavos', cliente_id, valor_total
++FROM dim_clientes
++WHERE typeof(valor_total) <> 'text'
++   OR valor_total NOT GLOB '*[0-9].[0-9][0-9]'
++   OR valor_total <> printf('%d.%02d', valor_total_centavos / 100, valor_total_centavos % 100)
++
++UNION ALL
++SELECT 'coluna declarada com tipo de ponto flutuante', m.name, p.name || ' ' || p.type
++FROM sqlite_master m, pragma_table_info(m.name) p
++WHERE m.type IN ('table', 'view')
++  AND (m.name LIKE 'stg\_%' ESCAPE '\' OR m.name LIKE 'fct\_%' ESCAPE '\' OR m.name LIKE 'dim\_%' ESCAPE '\')
++  AND (UPPER(p.type) LIKE '%REAL%' OR UPPER(p.type) LIKE '%FLOA%' OR UPPER(p.type) LIKE '%DOUB%');
+diff --git a/tests/assert_venda_sem_cliente_conta.sql b/tests/assert_venda_sem_cliente_conta.sql
+new file mode 100644
+index 0000000..557598a
+--- /dev/null
++++ b/tests/assert_venda_sem_cliente_conta.sql
+@@ -0,0 +1,15 @@
++-- CA-9 / BR-011: todo pedido válido conta no fct, com ou sem CPF.
++-- (Junto com assert_dim_clientes_concilia, garante que o pedido sem CPF não entra no dim.)
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos),
++ult AS (
++  SELECT DISTINCT n.* FROM norm n
++  WHERE n.atualizado_em_utc = (SELECT MAX(n2.atualizado_em_utc) FROM norm n2 WHERE n2.pedido_id = n.pedido_id)),
++validos AS (SELECT * FROM ult WHERE status = 'PAGO')
++SELECT 'quantidade do fct difere de validos (inclui pedidos sem CPF)' AS problema,
++       (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM fct_vendas_diarias) AS qtd_fct,
++       (SELECT COUNT(*) FROM validos)                               AS qtd_validos,
++       (SELECT COUNT(*) FROM validos WHERE so_digitos(cliente_cpf) = '') AS qtd_validos_sem_cpf
++WHERE (SELECT COALESCE(SUM(qtd_pedidos), 0) FROM fct_vendas_diarias)
++   <> (SELECT COUNT(*) FROM validos);
+diff --git a/tests/assert_versao_sem_conflito.sql b/tests/assert_versao_sem_conflito.sql
+new file mode 100644
+index 0000000..06a0241
+--- /dev/null
++++ b/tests/assert_versao_sem_conflito.sql
+@@ -0,0 +1,14 @@
++-- CA-5 / BR-005: mesmo pedido_id + mesmo atualizado_em_utc com conteúdo diferente
++-- é conflito da fonte e precisa FALHAR (cópia idêntica é aceita e colapsa).
++-- COALESCE em todos os campos: NULL não pode esconder uma diferença.
++WITH norm AS (
++  SELECT pedido_id, UPPER(TRIM(status)) AS status, valor, cliente_cpf, criado_em_utc, atualizado_em_utc
++  FROM raw_pedidos)
++SELECT pedido_id,
++       atualizado_em_utc,
++       COUNT(DISTINCT COALESCE(status, '') || '|' || COALESCE(valor, '') || '|'
++                      || COALESCE(cliente_cpf, '') || '|' || COALESCE(criado_em_utc, '')) AS versoes_distintas
++FROM norm
++GROUP BY pedido_id, atualizado_em_utc
++HAVING COUNT(DISTINCT COALESCE(status, '') || '|' || COALESCE(valor, '') || '|'
++                      || COALESCE(cliente_cpf, '') || '|' || COALESCE(criado_em_utc, '')) > 1;

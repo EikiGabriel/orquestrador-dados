@@ -1,0 +1,4 @@
+Respostas do negócio:
+
+- Sobre a coluna saldo_devedor no que a PagaFácil vê: só o necessário para pagar: seller_id, data do repasse, valor do repasse (a quantidade de vendas pode ir junto). Nenhum documento (CNPJ/CPF), razão social ou dado bancário.
+- Perguntas 1 a 5 que restam: decidam vocês com base no dado, registrem como premissa e sigam.

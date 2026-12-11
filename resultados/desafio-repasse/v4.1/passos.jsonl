@@ -1,0 +1,7 @@
+{"passo": "regras", "exit": 0, "dur_s": 112, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 0.5788859, "turnos": 4, "is_error": false}
+{"passo": "respostas", "exit": 0, "dur_s": 138, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 0.9470188000000002, "turnos": 3, "is_error": false}
+{"passo": "respostas2", "exit": 0, "dur_s": 74, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 1.2217467000000004, "turnos": 3, "is_error": false}
+{"passo":"squad","exit":"interrompido-pelo-usuario","session_id":"b83236f8-0538-4edf-abdc-ccb4c3743f3c"}
+{"passo": "retomada-1", "exit": 0, "dur_s": 199, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 11.70634180000001, "turnos": 3, "is_error": false}
+{"passo": "decisao-1", "exit": 0, "dur_s": 1272, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 21.163630400000013, "turnos": 3, "is_error": false}
+{"passo": "decisao-2", "exit": 0, "dur_s": 221, "session_id": "b83236f8-0538-4edf-abdc-ccb4c3743f3c", "custo_usd": 22.05550500000001, "turnos": 2, "is_error": false}

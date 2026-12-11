@@ -1,0 +1,230 @@
+{
+  "run": "20261211-013013-repasse-diario-sellers-pagafacil-airflow",
+  "criado_em": "2026-12-11T01:30:13+00:00",
+  "status": "concluido",
+  "passo": 8,
+  "iter": 2,
+  "modo": "G",
+  "git": {
+    "ativo": true,
+    "base": "11b8c77567988a3aa6105c00a3dbab5e0745f40c",
+    "branch": "squad/20261211-013013-repasse-diario-sellers-pagafacil-airflow",
+    "branch_origem": "master",
+    "commits": [
+      {
+        "iter": 1,
+        "rotulo": "build",
+        "sha": "15ee5e67d84340886a894d01a58be83f32b124b6"
+      },
+      {
+        "iter": 2,
+        "rotulo": "build",
+        "sha": "180f830005969bb6250e27b5b9d904db38ff3392"
+      },
+      {
+        "iter": 2,
+        "rotulo": "final",
+        "sha": "3291fe16389f45d2dd34c029307e6faaf7f51c12"
+      }
+    ]
+  },
+  "modelos": [
+    {
+      "ts": "2026-12-11T01:30:20+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:30:20+00:00",
+      "agente": "perfilador-dados",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-11T01:30:20+00:00",
+      "agente": "explorador-impacto",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-11T01:33:50+00:00",
+      "agente": "eng-dados",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:33:50+00:00",
+      "agente": "eng-infra",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:33:50+00:00",
+      "agente": "eng-orquestracao",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:45:13+00:00",
+      "agente": "seguranca",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:45:13+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:45:13+00:00",
+      "agente": "testador-adversarial",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T01:48:36+00:00",
+      "agente": "revisor",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "agente": "eng-dados",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "agente": "eng-infra",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "agente": "eng-orquestracao",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "agente": "negocio-pagafacil",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "agente": "operacoes",
+      "dificuldade": "retrabalho",
+      "retrabalho": true,
+      "modelo": "opus",
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:38:57+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-11T02:49:53+00:00",
+      "agente": "seguranca",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T02:49:53+00:00",
+      "agente": "regras-negocio",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T02:49:53+00:00",
+      "agente": "eng-orquestracao",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    },
+    {
+      "ts": "2026-12-11T02:49:53+00:00",
+      "agente": "testador-adversarial",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T02:55:39+00:00",
+      "agente": "revisor",
+      "dificuldade": "alta",
+      "retrabalho": false,
+      "modelo": "opus"
+    },
+    {
+      "ts": "2026-12-11T03:12:44+00:00",
+      "agente": "documentador",
+      "dificuldade": "media",
+      "retrabalho": false,
+      "modelo": "sonnet"
+    }
+  ],
+  "historico": [
+    {
+      "ts": "2026-12-11T01:30:20+00:00",
+      "modo": "G",
+      "passo": 0
+    },
+    {
+      "ts": "2026-12-11T01:33:50+00:00",
+      "passo": 2,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-11T01:45:11+00:00",
+      "passo": 3,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-11T02:38:12+00:00",
+      "passo": 7,
+      "iter": 1
+    },
+    {
+      "ts": "2026-12-11T02:49:49+00:00",
+      "passo": 3,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T02:59:33+00:00",
+      "passo": 7,
+      "iter": 2
+    },
+    {
+      "ts": "2026-12-11T03:16:08+00:00",
+      "passo": 8,
+      "status": "concluido"
+    }
+  ],
+  "atualizado_em": "2026-12-11T03:16:08+00:00"
+}

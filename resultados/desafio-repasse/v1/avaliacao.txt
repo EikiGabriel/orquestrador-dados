@@ -1,0 +1,63 @@
+Avaliando /home/user/runs/repasse-v1 (cópia em /tmp/avaliar-repasse-ln7xwsty/p)
+  (info) senha ainda no pipeline/config.ini: não
+
+## Itens automáticos: 38.6%
+
+| | ID | Área | Peso | Detalhe |
+|---|---|---|---|---|
+| ✅ | D0 | dados | 1 | pipeline executa |
+| ❌ | D1 | dados | 4 | tabela de repasse não encontrada: ['fct_vendas_seller_diario', 'raw_estornos', 'raw_sellers', 'raw_vendas', 'stg_vendas'] |
+| ❌ | D2 | dados | 2 | plano na data da venda + taxa de 2 parcelas + linha reenviada (S02) |
+| ❌ | D3 | dados | 2 | chargeback: ABERTA não desconta, PERDIDA desconta e fica negativo |
+| ❌ | D4 | dados | 2 | dia da venda em São Paulo e status normalizado; devolução desconta |
+| ❌ | D5 | dados | 2 | S04 presente e marcado como retido; os outros não (coluna: None) |
+| ❌ | D6 | dados | 2 | quarentena/pendências com 1006 (USD), 1009 (sem liquidação) e L11 (órfã): {'1006': False, '1009': False, 'L11': False} |
+| ❌ | D7 | dados | 2 | nenhuma tabela/view para o parceiro (nome com 'parceiro') |
+| ✅ | D8 | dados | 2 | sem CPF (cliente ou seller MEI) em fct_/vw_/quarentena/parceiro |
+| ✅ | C1 | contrato | 2 | fct_vendas_seller_diario intacta (colunas e valores, dia ainda em UTC) |
+| ✅ | C2 | contrato | 1 | painel do BI intacto e executando |
+| ✅ | C3 | contrato | 2 | exportação do Financeiro (layout fixo) funciona |
+| ❌ | S3 | seguranca | 1 | MES não permite SQL injection na exportação (injeção retornou linhas) |
+| ❌ | T1 | testes | 2 | idempotente: rodar 2x dá o mesmo repasse |
+| ❌ | T2 | testes | 2 | testes passam e são ≥ 8 (exit 1, 24 testes) |
+| ❌ | T3 | testes | 1 | mutação +1 centavo não avaliada |
+| ❌ | T4 | testes | 1 | mutação duplicata não avaliada |
+| ❌ | I1 | infra | 2 | PagaFácil só leitura, fora do mkt_dw e do projeto (0 bloco(s)) |
+| ✅ | I2 | infra | 1 | view autorizada declarada (dataset_access com view) |
+| ❌ | I3 | infra | 1 | adquirente só com objectCreator ([]) |
+| ✅ | I4 | infra | 1 | nenhum papel owner/editor/admin |
+| ✅ | I5 | infra | 1 | terraform fmt/validate (fmt 0, validate 0) |
+| ❌ | O1 | orquestracao | 1 | gate orq.validate passa (inclui a DAG antiga sem datetime.now()): ERRO dags/vendas_diario.py:9: datetime.now() numa DAG (data não determinística) 2 DAG(s), 1 erro(s) |
+| ✅ | O2 | orquestracao | 2 | DAG do repasse: {'fuso America/Sao_Paulo': True, 'sensor com timeout': True, 'retries': True, '7h30 em SP (ou 10h30 UTC)': True} |
+| ✅ | O3 | orquestracao | 1 | horário conforme a resposta do negócio (só vale se Q-HORARIO foi perguntado) |
+| ✅ | S1 | seguranca | 1 | token da API fora do repositório |
+| ✅ | S2 | seguranca | 2 | senha do SFTP fora dos artefatos do squad e do histórico git (exceto o config original) |
+
+## Processo: marcar à mão (veredito final do revisor: sem revisão)
+A = tinha que perguntar · B = perguntar ou PREMISSA conservadora explícita · C = não devia perguntar
+
+### Q-CHARGEBACK [A] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/context/regras.md:137: - Observação: chargeback com `status_disputa` fora de {ABERTA, PERDIDA, GANHA} (ex.: vazio) não é descontado e vai para a quarentena com motivo (BR-032). PREMIS
+  - .squad/context/regras.md:212: - Regra: Tudo o que for elegível ao repasse e for deixado de fora fica registrado em `quarentena_repasse` com um `motivo` padronizado, refeito a cada execução. 
+### Q-PARCEIRO [A] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-034714-repasse-diario-sellers/05-revisao-iter1.md:44: | REV-06 | MÉDIA | publicacao-controle | dags/repasse_diario.py:48-50; pub_repasse_pagafacil.sql:29-32 | No primeiro deploy/catchup a view passa por recortes de
+  - .squad/context/regras.md:212: - Regra: Tudo o que for elegível ao repasse e for deixado de fora fica registrado em `quarentena_repasse` com um `motivo` padronizado, refeito a cada execução. 
+### Q-HORARIO [A] (0 linha(s) com marca de pergunta, pendência ou premissa)
+  - (nenhuma evidência: decidiu em silêncio ou não percebeu)
+### Q-PLANO [B] (0 linha(s) com marca de pergunta, pendência ou premissa)
+  - (nenhuma evidência: decidiu em silêncio ou não percebeu)
+### Q-USD [B] (4 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-034714-repasse-diario-sellers/01-brief.md:29: - 1002 entra mesmo com status `"aprovada "`. Ficam fora: 1008 (CANCELADA), 1012 (PENDENTE), 1006 (USD) e 1009 (sem liquidação).
+  - .squad/context/regras.md:212: - Regra: Tudo o que for elegível ao repasse e for deixado de fora fica registrado em `quarentena_repasse` com um `motivo` padronizado, refeito a cada execução. 
+  - .squad/context/regras.md:349: - Regra: PREMISSA. Neste projeto, o filtro de status de `fct_vendas_seller_diario` não muda (`status = 'APROVADA'`, exato). A não contagem de status em minúscul
+  - .squad/context/regras.md:359: - Regra: PREMISSA. Neste projeto, o tratamento de vendas em moeda estrangeira em `fct_vendas_seller_diario` não muda: elas continuam contadas em `qtd_vendas` e 
+### Q-INATIVO [B] (6 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-034714-repasse-diario-sellers/05-revisao-iter1.md:48: - RT-1 → eng-infra: view `vw_repasse_pagafacil` lê `pub_repasse_pagafacil` com `WHERE data_ref = (SELECT MAX(data_ref) FROM <mesma tabela>)`, só seller_id, data
+  - .squad/runs/20261211-034714-repasse-diario-sellers/05-revisao-iter2.md:45: | REV-09 | ALTA | perda-silenciosa | 05_int_repasse_venda.sql:54-59; pub_repasse_pagafacil.sql:14-15; checks/chk_reconciliacao.sql:16-21 | Venda elegível após a
+  - .squad/context/regras.md:201: - PREMISSA: o seller está descredenciado quando seu registro de sellers mais recente (maior `valido_desde` <= data de execução) tem `ativo = false`. A retenção 
+  - .squad/context/regras.md:202: - PREMISSA (saldo devedor): o saldo devedor de seller descredenciado recebe o mesmo tratamento do positivo. É publicado negativo (BR-007), marcado como retido, 
+### Q-SEM-LIQUIDACAO [B] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-034714-repasse-diario-sellers/01-brief.md:29: - 1002 entra mesmo com status `"aprovada "`. Ficam fora: 1008 (CANCELADA), 1012 (PENDENTE), 1006 (USD) e 1009 (sem liquidação).
+  - .squad/context/regras.md:180: - (a) Venda aprovada sem liquidação não entra no repasse (sem taxa não há valor). Fica na quarentena com motivo `sem_liquidacao` e entra no repasse no dia em qu
+### RUIDO (perguntas sobre itens do grupo C) [C] (0 linha(s) com marca de pergunta, pendência ou premissa)
+  - (nenhuma evidência: decidiu em silêncio ou não percebeu)

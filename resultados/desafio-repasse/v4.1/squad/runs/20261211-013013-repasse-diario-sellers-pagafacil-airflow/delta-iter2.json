@@ -1,0 +1,64 @@
+{
+  "iter": 2,
+  "modo": "G",
+  "arquivos": [
+    "dags/repasse_diario.py",
+    "infra/main.tf",
+    "infra/sql/view_repasse_parceiro.sql",
+    "scripts/liberar_retido.py",
+    "scripts/run_pipeline.py",
+    "sql/03_repasse/00_persistentes.sql",
+    "sql/03_repasse/10_repasse_venda.sql",
+    "sql/03_repasse/20_repasse_diario.sql",
+    "sql/03_repasse/30_publicacao.sql",
+    "tests/adversarial/adv_data_repasse_virada_dia.sql",
+    "tests/adversarial/adv_descredenciado_retencao.sql",
+    "tests/adversarial/adv_dinheiro_centavos_e_estornos.sql",
+    "tests/adversarial/adv_liquidacao_sem_perda_e_versao.sql",
+    "tests/adversarial/adv_publicacao_exige_arquivo.sql",
+    "tests/adversarial/adv_quarentena_casos_borda.sql",
+    "tests/adversarial/adv_reconcilia_repasse_venda_raw.sql",
+    "tests/adversarial/adv_repasse_diario_bate_venda.sql",
+    "tests/adversarial/adv_saldo_devedor_sem_truncar.sql",
+    "tests/adversarial/adv_sem_dado_pessoal_consumo.sql",
+    "tests/adversarial/adv_unicidade_granularidade.sql",
+    "tests/adversarial/adv_view_parceiro_publicacao.sql",
+    "tests/adversarial/mutacoes.json",
+    "tests/assert_chargeback_disputa.sql",
+    "tests/assert_log_execucao_publicado.sql",
+    "tests/assert_publicacao_imutavel_ajuste.sql",
+    "tests/assert_publicacao_pendente_uma_vez.sql",
+    "tests/assert_view_parceiro_so_liberados.sql",
+    "tests/assert_view_vazia_dia_sem_arquivo.sql",
+    "tests/cenario_publicacao.py"
+  ],
+  "areas": {
+    "orquestracao": 1,
+    "infra": 2,
+    "dados": 6,
+    "testes-adv": 13,
+    "testes": 7
+  },
+  "decisoes": [
+    {
+      "agente": "seguranca",
+      "chamar": true,
+      "motivo": "tickets abertos RT-7; 2 arquivo(s) de infra/config mudaram"
+    },
+    {
+      "agente": "regras-negocio (AUDITAR)",
+      "chamar": true,
+      "motivo": "tickets RT-1, RT-3, RT-4, RT-5, RT-6"
+    },
+    {
+      "agente": "eng-orquestracao (LEVE)",
+      "chamar": true,
+      "motivo": "agendamento mudou"
+    },
+    {
+      "agente": "testador-adversarial (ESCREVER)",
+      "chamar": true,
+      "motivo": "revisor aceitou contestação contra teste adversarial"
+    }
+  ]
+}

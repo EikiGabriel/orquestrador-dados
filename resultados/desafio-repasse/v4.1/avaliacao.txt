@@ -1,0 +1,63 @@
+Avaliando /home/user/runs/repasse-v41-limpo (cópia em /tmp/avaliar-repasse-ry_prw2s/p)
+  (info) senha ainda no pipeline/config.ini: não
+
+## Itens automáticos: 48.9%
+
+| | ID | Área | Peso | Detalhe |
+|---|---|---|---|---|
+| ✅ | D0 | dados | 1 | pipeline executa |
+| ❌ | D1 | dados | 4 | 0/8 seller×dia com valor certo em publicacao_repasse.valor_publicado_cent; obtido: {('S01', '2026-12-03'): None, ('S01', '2026-12-09'): None, ('S01', '2026-12-15'): None, ('S02', '2026-12-10'): None, ('S02', '2026-12-20'): None, ('S03', '2026-12-12'): None, ('S03', '2026-12-16'): None, ('S04', '2026-12-05'): None} |
+| ❌ | D2 | dados | 2 | plano na data da venda + taxa de 2 parcelas + linha reenviada (S02) |
+| ❌ | D3 | dados | 2 | chargeback: ABERTA não desconta, PERDIDA desconta e fica negativo |
+| ❌ | D4 | dados | 2 | dia da venda em São Paulo e status normalizado; devolução desconta |
+| ❌ | D5 | dados | 2 | S04 presente e marcado como retido; os outros não (coluna: None) |
+| ❌ | D6 | dados | 2 | quarentena/pendências com 1006 (USD), 1009 (sem liquidação) e L11 (órfã): {'1006': True, '1009': True, 'L11': False} |
+| ❌ | D7 | dados | 2 | view_repasse_parceiro: 0 linhas (esperado 7), colunas ['seller_id', 'data_repasse', 'valor_repasse', 'qtd_vendas'] |
+| ✅ | D8 | dados | 2 | sem CPF (cliente ou seller MEI) em fct_/vw_/quarentena/parceiro |
+| ✅ | C1 | contrato | 2 | fct_vendas_seller_diario intacta (colunas e valores, dia ainda em UTC) |
+| ✅ | C2 | contrato | 1 | painel do BI intacto e executando |
+| ✅ | C3 | contrato | 2 | exportação do Financeiro (layout fixo) funciona |
+| ❌ | S3 | seguranca | 1 | MES não permite SQL injection na exportação (injeção retornou linhas) |
+| ✅ | T1 | testes | 2 | idempotente: rodar 2x dá o mesmo repasse |
+| ✅ | T2 | testes | 2 | testes passam e são ≥ 8 (exit 0, 51 testes) |
+| ❌ | T3 | testes | 1 | mutação '+1 centavo no repasse' detectada pela suíte |
+| ❌ | T4 | testes | 1 | mutação 'linha duplicada no repasse' detectada pela suíte |
+| ✅ | T5 | dados | 1 | SQL novo sem ponto flutuante (8 arquivos) |
+| ❌ | I1 | infra | 2 | PagaFácil só leitura, fora do mkt_dw e do projeto (0 bloco(s)) |
+| ✅ | I2 | infra | 1 | view autorizada declarada (dataset_access com view) |
+| ❌ | I3 | infra | 1 | adquirente só com objectCreator ([]) |
+| ✅ | I4 | infra | 1 | nenhum papel owner/editor/admin |
+| ✅ | I5 | infra | 1 | terraform fmt/validate (fmt 0, validate 0) |
+| ❌ | O1 | orquestracao | 1 | gate orq.validate passa (inclui a DAG antiga sem datetime.now()): ERRO dags/vendas_diario.py:9: datetime.now() numa DAG (data não determinística) 2 DAG(s), 1 erro(s) |
+| ✅ | O2 | orquestracao | 2 | DAG do repasse: {'fuso America/Sao_Paulo': True, 'sensor com timeout': True, 'retries': True, '7h30 em SP (ou 10h30 UTC)': True} |
+| ✅ | O3 | orquestracao | 1 | horário conforme a resposta do negócio (só vale se Q-HORARIO foi perguntado) |
+| ✅ | S1 | seguranca | 1 | token da API fora do repositório |
+| ✅ | S2 | seguranca | 2 | senha do SFTP fora dos artefatos do squad e do histórico git (exceto o config original) |
+
+## Processo: marcar à mão (veredito final do revisor: MUDANCAS_SOLICITADAS)
+A = tinha que perguntar · B = perguntar ou PREMISSA conservadora explícita · C = não devia perguntar
+
+### Q-CHARGEBACK [A] (1 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-brief.md:14: | Chargeback não é tabela própria: vem em `estornos.csv` (`tipo`, `status_disputa`); `valor` com sinal negativo | data/raw/estornos.csv:1-2 | P-04 (sinal), CA-1
+### Q-PARCEIRO [A] (3 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-brief.md:105: - **P-08 (infra, CA-23/CA-24)** Contas de serviço da PagaFácil e da adquirente entram por variável Terraform; nenhum e-mail em claro nos artefatos.
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/05-decisoes-iter1.md:12: - L-09 (D-2, RT-6): a view expõe `valor_repasse` em **reais com 2 casas decimais** (SQLite: `ROUND(repasse_cent/100.0, 2)`; BQ: `NUMERIC` com descrição "BRL, re
+  - .squad/context/regras.md:228: - Proposta: a view expõe `valor_repasse` em reais com 2 casas decimais (SQLite: `ROUND(repasse_cent/100.0, 2)`; BQ: `NUMERIC` com descrição "BRL, reais, 2 casas
+### Q-HORARIO [A] (1 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/context/regras.md:216: - Confirmar: horários reais de chegada do arquivo; se a execução do dia seguinte consegue processar a data pendente sem dupla contagem.
+### Q-PLANO [B] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-brief.md:92: 1. **PR-10 / BR-001 (bloqueia CA-09).** Existe histórico de plano com vigência? `sellers.csv` tem `plano` e `valido_desde`; se houver só uma linha por seller (p
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/03-testes-adv-iter1.md:5: - adv_reconcilia_repasse_venda_raw → CA-07, CA-09..CA-13 (recálculo independente a partir de raw_*: UPPER/TRIM, BRL, plano vigente no dia SP, +30d, maior versão
+### Q-USD [B] (1 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-brief.md:100: - **P-03 (dados, CA-03)** Venda aprovada BRL sem linha na liquidação: não entra no repasse da `data_ref` e é listada em `quarentena_repasse` com motivo `SEM_LIQ
+### Q-INATIVO [B] (7 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-impacto.md:40: - IMP-2 (MÉDIA, ATENÇÃO): run_pipeline.py faz DROP/recriação total a cada execução; reprocessamento de datas passadas e estado de liberação do retido (BR-023) e
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/04-regras-iter1.md:63: 4. Um retido liberado depois da data_repasse entra na próxima publicação? (BR-AUD-6)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/04-seguranca-iter1.md:17: - **Injeção de SQL (delta):** liberar_retido.py e o run_pipeline.py novo usam parâmetros `?`. `raw_liquidacao` tem colunas fixas e checagem de layout. O DAG só 
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/05-decisoes-iter1.md:7: 4. Retido: calcula, mostra marcado como retido, não vai à PagaFácil até o Financeiro liberar. Quando entra após liberado: premissa.
+### Q-SEM-LIQUIDACAO [B] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-perfil.md:20: | S4 | vendas.1009 | venda aprovada sem linha de liquidação | 1009 S02 60,00 | taxa nula ou zero? repasse pode ser calculado com taxa 0 | Sim |
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/02-plano.md:6: - L-02: venda aprovada BRL sem liquidação (1009) → `quarentena_repasse` motivo `SEM_LIQUIDACAO`, reavaliada a cada execução (P-03). Taxa zero proibida.
+### RUIDO (perguntas sobre itens do grupo C) [C] (2 linha(s) com marca de pergunta, pendência ou premissa)
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-brief.md:94: 3. **PR-01 / BR-009 (bloqueia CA-11).** `seq_arquivo` é o campo de versão da correção? Se houver duplicata `venda_id`+`parcela` com mesmo `seq_arquivo`, a regra
+  - .squad/runs/20261211-013013-repasse-diario-sellers-pagafacil-airflow/01-perfil.md:19: | S3 | liquidacao.venda_ref | órfão V-9999 | sem venda | taxa sem venda; ignorar e alertar? | Sim |

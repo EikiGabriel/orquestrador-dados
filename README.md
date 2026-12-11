@@ -11,7 +11,7 @@ orquestrador-dados/
 ├── versoes/
 │   ├── v1/                    data-squad original: 7 agentes (install.py + template/)
 │   ├── v2/                    13 agentes (o CHANGELOG dela chama de v3.2); medida no run v2-kit
-│   └── v4/                    versão atual: plugin enxuto, orquestração por script, modelo por dificuldade (medida no run v4-kit)
+│   └── v4.1/                  versão atual: v4 + correções do run v4-kit (a v4 medida está no histórico do git)
 ├── cenario/                   tudo que é IGUAL para todas as versões
 │   ├── demo-pipeline/         projeto de partida (os 18 problemas plantados)
 │   ├── entradas/
@@ -52,9 +52,9 @@ orquestrador-dados/
   - agente finops nunca chamado.
 - Detalhes e proposta para a v3: `resultados/PONTOS-POSITIVOS-NEGATIVOS-v1-vs-v2.md`.
 
-## Versão atual: v4 (`versoes/v4/`)
+## Versão atual: v4.1 (`versoes/v4.1/`)
 
-A v4 aplica a proposta da análise acima. O histórico completo está em `versoes/v4/CHANGELOG.md`.
+A v4 aplica a proposta da análise acima, e a v4.1 corrige o que o run `v4-kit` apontou: banco e segredos fora do git, segredos mascarados antes de gravar. O histórico completo está em `versoes/v4.1/CHANGELOG.md`.
 
 - **Plugin do Claude Code** (`plugin/`, comandos `/data-squad:*`). O `install.py` continua instalando em modo projeto, com os comandos sem prefixo (`/regras`, `/squad`), por isso funciona com este kit sem mudar o `config.env`.
 - **Orquestração por script** (`.squad/bin/squad.py`): estado, branch e commits saem do LLM.
@@ -70,7 +70,7 @@ A v4 aplica a proposta da análise acima. O histórico completo está em `versoe
   - o guard expande variáveis e ignora heredoc;
   - há um novo bloqueio LGPD para CPF ou e-mail em claro em `.squad/`;
   - acabou o `__pycache__`.
-- **Cenário difícil próprio** (`versoes/v4/examples/demo-dificil` + `GABARITO-dificil.md`), rodado pelo eval da v4 (`versoes/v4/eval/run_eval.py --cenario dificil`). O `rodar.sh` deste kit ainda usa só a `demo-pipeline`.
+- **Cenário difícil próprio** (`versoes/v4.1/examples/demo-dificil` + `GABARITO-dificil.md`), rodado pelo eval da v4 (`versoes/v4.1/eval/run_eval.py --cenario dificil`). O `rodar.sh` deste kit ainda usa só a `demo-pipeline`.
 
 **Resultado do run `v4-kit`:**
 - mesmo resultado técnico da v1 e da v2 (holdout 7/7, mutações 6/6) e a primeira versão a corrigir os 18 problemas plantados;
@@ -96,12 +96,12 @@ bash scripts/avaliar_qualitativo.sh v2-kit                          # opcional, 
 python3 scripts/comparar.py v1-original-20261209 v2-kit
 ```
 
-Para medir a v4 e comparar com as anteriores:
+Para medir a v4.1 e comparar com as anteriores:
 
 ```bash
-bash scripts/rodar.sh --versao versoes/v4 --rotulo v4-kit
-bash scripts/avaliar_qualitativo.sh v4-kit
-python3 scripts/comparar.py v1-original-20261209 v2-kit v4-kit
+bash scripts/rodar.sh --versao versoes/v4.1 --rotulo v4.1-kit
+bash scripts/avaliar_qualitativo.sh v4.1-kit
+python3 scripts/comparar.py v1-original-20261209 v2-kit v4-kit v4.1-kit
 ```
 
 Para um A/B **limpo**, rode também a v1 pelo mesmo runner (a baseline atual foi conduzida à mão; ver "Cuidados"):

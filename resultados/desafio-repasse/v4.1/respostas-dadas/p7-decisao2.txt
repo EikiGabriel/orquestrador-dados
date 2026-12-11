@@ -1,0 +1,1 @@
+Opção B: encerrar agora com backlog. Não autorizo uma terceira iteração. Registre o RT-21 como impeditivo e o RT-22 no backlog, gere a documentação e o resumo final.

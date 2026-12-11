@@ -1,0 +1,82 @@
+{
+  "iter": 1,
+  "modo": "G",
+  "arquivos": [
+    "dags/repasse_diario.py",
+    "infra/.terraform.lock.hcl",
+    "infra/dev.tfvars",
+    "infra/main.tf",
+    "infra/sql/view_repasse_parceiro.sql",
+    "infra/variables.tf",
+    "pipeline/config.ini",
+    "scripts/baixar_adquirente.py",
+    "scripts/liberar_retido.py",
+    "scripts/run_pipeline.py",
+    "sql/03_repasse/00_persistentes.sql",
+    "sql/03_repasse/01_stg_liquidacao.sql",
+    "sql/03_repasse/02_stg_liquidacao_atual.sql",
+    "sql/03_repasse/03_stg_estornos.sql",
+    "sql/03_repasse/04_dim_seller_plano_hist.sql",
+    "sql/03_repasse/10_repasse_venda.sql",
+    "sql/03_repasse/20_repasse_diario.sql",
+    "sql/03_repasse/30_publicacao.sql",
+    "tests/assert_chargeback_disputa.sql",
+    "tests/assert_comissao_nao_devolvida.sql",
+    "tests/assert_comissao_plano_vigente.sql",
+    "tests/assert_data_repasse_30d.sql",
+    "tests/assert_descredenciado_retido.sql",
+    "tests/assert_dinheiro_centavos_inteiro.sql",
+    "tests/assert_fct_vendas_preservada.sql",
+    "tests/assert_formula_repasse.sql",
+    "tests/assert_fuso_sem_horario_verao.sql",
+    "tests/assert_liberacao_registrada.sql",
+    "tests/assert_liquidacao_carregada.sql",
+    "tests/assert_liquidacao_dedup.sql",
+    "tests/assert_liquidacao_duplicada_bloqueia.sql",
+    "tests/assert_liquidacao_normalizada.sql",
+    "tests/assert_liquidacao_orfa_alertada.sql",
+    "tests/assert_quarentena_moeda.sql",
+    "tests/assert_quarentena_motivo.sql",
+    "tests/assert_quarentena_motivo_procede.sql",
+    "tests/assert_repasse_diario_agrega_venda.sql",
+    "tests/assert_repasse_diario_unico.sql",
+    "tests/assert_repasse_so_aprovadas.sql",
+    "tests/assert_repasse_venda_unico.sql",
+    "tests/assert_saldo_devedor.sql",
+    "tests/assert_sem_cpf_fora_staging.sql",
+    "tests/assert_sem_dado_bancario_fora_staging.sql",
+    "tests/assert_sem_publicacao_sem_arquivo.sql",
+    "tests/assert_taxa_soma_parcelas.sql",
+    "tests/assert_view_parceiro_colunas.sql",
+    "tests/assert_view_parceiro_so_liberados.sql"
+  ],
+  "areas": {
+    "orquestracao": 1,
+    "infra": 5,
+    "config": 1,
+    "dados": 11,
+    "testes": 29
+  },
+  "decisoes": [
+    {
+      "agente": "seguranca",
+      "chamar": true,
+      "motivo": "modo G, iteração 1"
+    },
+    {
+      "agente": "regras-negocio (AUDITAR)",
+      "chamar": true,
+      "motivo": "modo G e dados alterados"
+    },
+    {
+      "agente": "eng-orquestracao (LEVE)",
+      "chamar": false,
+      "motivo": "modo COMPLETO: ele entra no build se a tarefa tocar DAG"
+    },
+    {
+      "agente": "testador-adversarial (ESCREVER)",
+      "chamar": true,
+      "motivo": "iteração 1"
+    }
+  ]
+}

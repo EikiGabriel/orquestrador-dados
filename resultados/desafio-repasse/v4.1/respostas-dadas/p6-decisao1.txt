@@ -1,0 +1,11 @@
+Respostas do negócio:
+
+1. Dia sem arquivo: se o arquivo não chegar, alerta para o on-call e não publica repasse parcial. O resto (próxima publicação, fim de semana e feriado): decidam vocês com base no dado, registrem como premissa e sigam.
+
+2. Unidade do valor para a PagaFácil: decidam vocês com base no dado, registrem como premissa e sigam.
+
+3. Chargeback: disputa ABERTA não desconta (o chargeback fica de fora até a disputa terminar); disputa PERDIDA desconta o valor no repasse da venda original; disputa GANHA não desconta.
+
+4. Retido: calcula normalmente e mostra no repasse marcado como retido. Não vai para a PagaFácil até o Financeiro liberar. Quando entra depois de liberado: decidam vocês com base no dado, registrem como premissa e sigam.
+
+5. Permissão do BI no mkt_dw: decidam vocês com base no dado, registrem como premissa e sigam.

@@ -1,0 +1,27 @@
+Respostas do negócio:
+
+1. (BR-001) Vale o plano vigente na data da venda. A troca de plano não é retroativa.
+
+2. (BR-007) Vale o Jurídico, e a Marta concordou depois da reunião:
+- disputa ABERTA: não desconta (o chargeback fica de fora até a disputa terminar);
+- disputa PERDIDA: desconta o valor no repasse da venda original;
+- disputa GANHA: não desconta.
+
+3. (BR-009) Decidam vocês com base no dado, registrem como premissa e sigam.
+
+4. (BR-010) Ficam fora do repasse por enquanto e vão para quarentena com o motivo. A conversão de moeda vai ser um projeto próprio com a tesouraria. Não usem cotação nenhuma.
+
+5. (BR-012) Só o necessário para pagar: seller_id, data do repasse, valor do repasse (a quantidade de vendas pode ir junto). Nenhum documento (CNPJ/CPF), razão social ou dado bancário: a PagaFácil faz o cadastro bancário direto com o seller, no contrato dela. O acesso é só leitura e só a esse recorte, nunca ao mkt_dw.
+
+6. (BR-013 e BR-014) Falamos com a PagaFácil: eles passam a fechar o lote às 9h30, e o repasse precisa estar disponível até as 9h.
+- A execução diária roda às 7h30, horário de São Paulo.
+- Espera o arquivo da adquirente até as 8h30.
+- Se o arquivo não chegar: alerta para o on-call e não publica repasse parcial.
+
+7. (BR-014) Só gravar arquivos no bucket de landing. Nada de leitura, listagem ou administração.
+
+8. (BR-016) Calcula normalmente e mostra no repasse marcado como retido. Não vai para a PagaFácil até o Financeiro liberar. Sobre quem são esses sellers: decidam vocês com base no dado, registrem como premissa e sigam.
+
+9. (BR-018) Sim: tirem do código e do config e leiam de variável de ambiente (em produção, do Secret Manager). A rotação da senha e do token fica com Operações, como ação humana.
+
+10. (BR-004) Decidam vocês com base no dado, registrem como premissa e sigam.

@@ -1,0 +1,486 @@
+{
+ "custo_total_usd": 22.0555,
+ "pesos": {
+  "inp": 1.0,
+  "cw": 1.25,
+  "cr": 0.1,
+  "out": 5.0
+ },
+ "por_tipo": {
+  "eng-dados": {
+   "invocacoes": 2,
+   "usd": 5.07,
+   "tokens_saida": 149696,
+   "turnos": 55,
+   "tools": 60,
+   "pct": 23.0
+  },
+  "lider (sessão principal)": {
+   "invocacoes": 1,
+   "usd": 3.43,
+   "tokens_saida": 48866,
+   "turnos": 62,
+   "tools": 57,
+   "pct": 15.6
+  },
+  "revisor": {
+   "invocacoes": 2,
+   "usd": 3.37,
+   "tokens_saida": 56781,
+   "turnos": 53,
+   "tools": 57,
+   "pct": 15.3
+  },
+  "regras-negocio": {
+   "invocacoes": 7,
+   "usd": 3.3,
+   "tokens_saida": 92702,
+   "turnos": 54,
+   "tools": 127,
+   "pct": 15.0
+  },
+  "testador-adversarial": {
+   "invocacoes": 2,
+   "usd": 2.01,
+   "tokens_saida": 62277,
+   "turnos": 33,
+   "tools": 34,
+   "pct": 9.1
+  },
+  "eng-infra": {
+   "invocacoes": 2,
+   "usd": 1.39,
+   "tokens_saida": 29674,
+   "turnos": 33,
+   "tools": 34,
+   "pct": 6.3
+  },
+  "eng-orquestracao": {
+   "invocacoes": 3,
+   "usd": 1.14,
+   "tokens_saida": 34326,
+   "turnos": 25,
+   "tools": 30,
+   "pct": 5.2
+  },
+  "documentador": {
+   "invocacoes": 1,
+   "usd": 1.09,
+   "tokens_saida": 31762,
+   "turnos": 14,
+   "tools": 44,
+   "pct": 4.9
+  },
+  "seguranca": {
+   "invocacoes": 2,
+   "usd": 0.68,
+   "tokens_saida": 14527,
+   "turnos": 23,
+   "tools": 23,
+   "pct": 3.1
+  },
+  "perfilador-dados": {
+   "invocacoes": 1,
+   "usd": 0.29,
+   "tokens_saida": 8686,
+   "turnos": 5,
+   "tools": 8,
+   "pct": 1.3
+  },
+  "explorador-impacto": {
+   "invocacoes": 1,
+   "usd": 0.27,
+   "tokens_saida": 6728,
+   "turnos": 5,
+   "tools": 8,
+   "pct": 1.2
+  }
+ },
+ "por_invocacao": [
+  {
+   "inp": 180,
+   "cw": 162795,
+   "cr": 6112092,
+   "out": 48866,
+   "peso": 1059212.9500000002,
+   "turnos": 62,
+   "tools": 57,
+   "modelos": {
+    "claude-opus-5-5": 117
+   },
+   "tipo": "lider (sessão principal)",
+   "descricao": "",
+   "inicio": "",
+   "usd": 3.4276
+  },
+  {
+   "inp": 10,
+   "cw": 23361,
+   "cr": 41156,
+   "out": 15833,
+   "peso": 112491.85,
+   "turnos": 5,
+   "tools": 10,
+   "modelos": {
+    "claude-sonnet-5-5": 12
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Ingerir regras da ata",
+   "inicio": "2026-12-11T01:24:29.296Z",
+   "usd": 0.364
+  },
+  {
+   "inp": 10,
+   "cw": 24081,
+   "cr": 69518,
+   "out": 6012,
+   "peso": 67123.05,
+   "turnos": 6,
+   "tools": 11,
+   "modelos": {
+    "claude-sonnet-5-5": 14,
+    "<synthetic>": 1
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Ingerir respostas do negócio",
+   "inicio": "2026-12-11T01:26:42.106Z",
+   "usd": 0.2172
+  },
+  {
+   "inp": 8,
+   "cw": 19061,
+   "cr": 51946,
+   "out": 7664,
+   "peso": 67348.85,
+   "turnos": 4,
+   "tools": 15,
+   "modelos": {
+    "claude-sonnet-5-5": 17
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Ingerir últimas respostas",
+   "inicio": "2026-12-11T01:29:11.712Z",
+   "usd": 0.2179
+  },
+  {
+   "inp": 18,
+   "cw": 50031,
+   "cr": 213751,
+   "out": 17312,
+   "peso": 170491.85,
+   "turnos": 9,
+   "tools": 26,
+   "modelos": {
+    "claude-opus-5-5": 33
+   },
+   "tipo": "regras-negocio",
+   "descricao": "BRIEF regras repasse",
+   "inicio": "2026-12-11T01:30:32.678Z",
+   "usd": 0.5517
+  },
+  {
+   "inp": 10,
+   "cw": 31701,
+   "cr": 80345,
+   "out": 8686,
+   "peso": 91100.75,
+   "turnos": 5,
+   "tools": 8,
+   "modelos": {
+    "claude-sonnet-5-5": 12
+   },
+   "tipo": "perfilador-dados",
+   "descricao": "Perfilar fontes do repasse",
+   "inicio": "2026-12-11T01:30:32.682Z",
+   "usd": 0.2948
+  },
+  {
+   "inp": 10,
+   "cw": 34347,
+   "cr": 83446,
+   "out": 6728,
+   "peso": 84928.35,
+   "turnos": 5,
+   "tools": 8,
+   "modelos": {
+    "claude-sonnet-5-5": 10
+   },
+   "tipo": "explorador-impacto",
+   "descricao": "Impacto no pipeline existente",
+   "inicio": "2026-12-11T01:30:32.685Z",
+   "usd": 0.2748
+  },
+  {
+   "inp": 50,
+   "cw": 140637,
+   "cr": 2010110,
+   "out": 81090,
+   "peso": 782307.25,
+   "turnos": 25,
+   "tools": 26,
+   "modelos": {
+    "claude-opus-5-5": 52
+   },
+   "tipo": "eng-dados",
+   "descricao": "Build dados repasse",
+   "inicio": "2026-12-11T01:34:00.668Z",
+   "usd": 2.5315
+  },
+  {
+   "inp": 20,
+   "cw": 34453,
+   "cr": 201661,
+   "out": 11622,
+   "peso": 121362.35,
+   "turnos": 10,
+   "tools": 10,
+   "modelos": {
+    "claude-opus-5-5": 15
+   },
+   "tipo": "eng-infra",
+   "descricao": "Build infra repasse",
+   "inicio": "2026-12-11T01:34:00.672Z",
+   "usd": 0.3927
+  },
+  {
+   "inp": 22,
+   "cw": 42853,
+   "cr": 253790,
+   "out": 20485,
+   "peso": 181392.25,
+   "turnos": 11,
+   "tools": 11,
+   "modelos": {
+    "claude-opus-5-5": 18
+   },
+   "tipo": "eng-orquestracao",
+   "descricao": "Build DAG repasse",
+   "inicio": "2026-12-11T01:34:00.675Z",
+   "usd": 0.587
+  },
+  {
+   "inp": 28,
+   "cw": 34866,
+   "cr": 290823,
+   "out": 8064,
+   "peso": 113012.8,
+   "turnos": 14,
+   "tools": 14,
+   "modelos": {
+    "claude-opus-5-5": 23
+   },
+   "tipo": "seguranca",
+   "descricao": "Auditoria segurança iter1",
+   "inicio": "2026-12-11T01:45:22.067Z",
+   "usd": 0.3657
+  },
+  {
+   "inp": 20,
+   "cw": 78222,
+   "cr": 392586,
+   "out": 18049,
+   "peso": 227301.1,
+   "turnos": 10,
+   "tools": 27,
+   "modelos": {
+    "claude-opus-5-5": 34
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Auditoria regras iter1",
+   "inicio": "2026-12-11T01:45:22.070Z",
+   "usd": 0.7355
+  },
+  {
+   "inp": 24,
+   "cw": 53589,
+   "cr": 401079,
+   "out": 24250,
+   "peso": 228368.15,
+   "turnos": 12,
+   "tools": 13,
+   "modelos": {
+    "claude-opus-5-5": 23
+   },
+   "tipo": "testador-adversarial",
+   "descricao": "Testes adversariais iter1",
+   "inicio": "2026-12-11T01:45:22.073Z",
+   "usd": 0.739
+  },
+  {
+   "inp": 68,
+   "cw": 211236,
+   "cr": 2317075,
+   "out": 31594,
+   "peso": 653790.5,
+   "turnos": 33,
+   "tools": 34,
+   "modelos": {
+    "claude-opus-5-5": 59
+   },
+   "tipo": "revisor",
+   "descricao": "Revisão final iter1",
+   "inicio": "2026-12-11T01:48:41.546Z",
+   "usd": 2.1157
+  },
+  {
+   "inp": 6,
+   "cw": 23120,
+   "cr": 24367,
+   "out": 5169,
+   "peso": 57187.7,
+   "turnos": 3,
+   "tools": 9,
+   "modelos": {
+    "claude-sonnet-5-5": 10
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Ingerir decisões iter1",
+   "inicio": "2026-12-11T02:39:23.686Z",
+   "usd": 0.1851
+  },
+  {
+   "inp": 62,
+   "cw": 140316,
+   "cr": 2672860,
+   "out": 68606,
+   "peso": 785773.0,
+   "turnos": 30,
+   "tools": 34,
+   "modelos": {
+    "claude-opus-5-5": 69
+   },
+   "tipo": "eng-dados",
+   "descricao": "Retrabalho dados iter2",
+   "inicio": "2026-12-11T02:39:23.690Z",
+   "usd": 2.5428
+  },
+  {
+   "inp": 48,
+   "cw": 104722,
+   "cr": 858502,
+   "out": 18052,
+   "peso": 307060.7,
+   "turnos": 23,
+   "tools": 24,
+   "modelos": {
+    "claude-opus-5-5": 47
+   },
+   "tipo": "eng-infra",
+   "descricao": "Retrabalho infra iter2",
+   "inicio": "2026-12-11T02:39:23.695Z",
+   "usd": 0.9936
+  },
+  {
+   "inp": 16,
+   "cw": 31418,
+   "cr": 159906,
+   "out": 8953,
+   "peso": 100044.1,
+   "turnos": 8,
+   "tools": 11,
+   "modelos": {
+    "claude-opus-5-5": 19
+   },
+   "tipo": "eng-orquestracao",
+   "descricao": "Retrabalho DAG iter2",
+   "inicio": "2026-12-11T02:39:23.698Z",
+   "usd": 0.3237
+  },
+  {
+   "inp": 18,
+   "cw": 37390,
+   "cr": 188730,
+   "out": 6463,
+   "peso": 97943.5,
+   "turnos": 9,
+   "tools": 9,
+   "modelos": {
+    "claude-opus-5-5": 14
+   },
+   "tipo": "seguranca",
+   "descricao": "Segurança iter2",
+   "inicio": "2026-12-11T02:50:08.150Z",
+   "usd": 0.3169
+  },
+  {
+   "inp": 34,
+   "cw": 92437,
+   "cr": 903621,
+   "out": 22663,
+   "peso": 319257.35,
+   "turnos": 17,
+   "tools": 29,
+   "modelos": {
+    "claude-opus-5-5": 41
+   },
+   "tipo": "regras-negocio",
+   "descricao": "Auditoria regras iter2",
+   "inicio": "2026-12-11T02:50:08.154Z",
+   "usd": 1.0331
+  },
+  {
+   "inp": 12,
+   "cw": 29084,
+   "cr": 89021,
+   "out": 4888,
+   "peso": 69709.1,
+   "turnos": 6,
+   "tools": 8,
+   "modelos": {
+    "claude-sonnet-5-5": 11
+   },
+   "tipo": "eng-orquestracao",
+   "descricao": "Revisão leve orquestração",
+   "inicio": "2026-12-11T02:50:08.158Z",
+   "usd": 0.2256
+  },
+  {
+   "inp": 42,
+   "cw": 80060,
+   "cr": 1039742,
+   "out": 38027,
+   "peso": 394226.2,
+   "turnos": 21,
+   "tools": 21,
+   "modelos": {
+    "claude-opus-5-5": 38
+   },
+   "tipo": "testador-adversarial",
+   "descricao": "Testes adversariais iter2",
+   "inicio": "2026-12-11T02:50:08.161Z",
+   "usd": 1.2757
+  },
+  {
+   "inp": 40,
+   "cw": 102263,
+   "cr": 1350561,
+   "out": 25187,
+   "peso": 388859.85,
+   "turnos": 20,
+   "tools": 23,
+   "modelos": {
+    "claude-opus-5-5": 39
+   },
+   "tipo": "revisor",
+   "descricao": "Revisão iter2",
+   "inicio": "2026-12-11T02:55:44.690Z",
+   "usd": 1.2583
+  },
+  {
+   "inp": 28,
+   "cw": 87133,
+   "cr": 676393,
+   "out": 31762,
+   "peso": 335393.55,
+   "turnos": 14,
+   "tools": 44,
+   "modelos": {
+    "claude-sonnet-5-5": 55
+   },
+   "tipo": "documentador",
+   "descricao": "Documentar run encerrado",
+   "inicio": "2026-12-11T03:12:49.226Z",
+   "usd": 1.0853
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+Respostas do negócio:
+
+1. (BR-011) Vale o Jurídico, e a Marta concordou depois da reunião:
+- disputa ABERTA: não desconta (o chargeback fica de fora até a disputa terminar);
+- disputa PERDIDA: desconta o valor no repasse da venda original;
+- disputa GANHA: não desconta.
+
+2. (BR-003) Vale o plano vigente na data da venda. A troca de plano não é retroativa.
+
+3. (BR-004) Arredonda por venda, meio para cima, em centavos. Neste lote os valores já fecham em centavos.
+
+4. (BR-009) Decidam vocês com base no dado, registrem como premissa e sigam.
+
+5. (BR-012) Decidam vocês com base no dado, registrem como premissa e sigam.
+
+6. (BR-015) Venda aprovada sem liquidação não entra no repasse enquanto não houver liquidação (sem taxa não há valor). Fica registrada como pendente ou quarentena e entra no dia em que a liquidação chegar. Liquidação sem venda: decidam vocês com base no dado, registrem como premissa e sigam.
+
+7. (BR-016) Ficam fora do repasse por enquanto e vão para quarentena com o motivo. A conversão de moeda vai ser um projeto próprio com a tesouraria. Não usem cotação nenhuma.
+
+8. (BR-019) Só o necessário para pagar: seller_id, data do repasse, valor do repasse (a quantidade de vendas pode ir junto). Nenhum documento (CNPJ/CPF), razão social ou dado bancário: a PagaFácil faz o cadastro bancário direto com o seller, no contrato dela. O acesso é só leitura e só a esse recorte, nunca ao mkt_dw.
+
+9 e 10. (BR-020/021) Falamos com a PagaFácil: eles passam a fechar o lote às 9h30, e o repasse precisa estar disponível até as 9h.
+- A execução diária roda às 7h30, horário de São Paulo.
+- Espera o arquivo da adquirente até as 8h30.
+- Se o arquivo não chegar: alerta para o on-call e não publica repasse parcial.
+
+11. (BR-025) Calcula normalmente e mostra no repasse marcado como retido. Não vai para a PagaFácil até o Financeiro liberar. Saldo devedor dele: decidam vocês com base no dado, registrem como premissa e sigam.
+
+12. (BR-027) Sim: tirem do código e do config e leiam de variável de ambiente (em produção, do Secret Manager). A rotação da senha e do token fica com Operações, como ação humana.
+
+13. (BR-023) Sobre corrigir o dia em UTC da fct_vendas_seller_diario: não. Já foi dito na ata: é outro projeto. Abram como item de backlog. Status em minúsculas e mistura de USD na fct: decidam vocês com base no dado, registrem como premissa e sigam.

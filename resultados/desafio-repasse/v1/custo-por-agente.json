@@ -1,0 +1,181 @@
+{
+ "custo_total_usd": 28.7403,
+ "pesos": {
+  "inp": 1.0,
+  "cw": 1.25,
+  "cr": 0.1,
+  "out": 5.0
+ },
+ "por_tipo": {
+  "regras-negocio": {
+   "invocacoes": 1,
+   "usd": 8.41,
+   "tokens_saida": 150488,
+   "turnos": 57,
+   "tools": 140,
+   "pct": 29.3
+  },
+  "eng-dados": {
+   "invocacoes": 1,
+   "usd": 8.04,
+   "tokens_saida": 163339,
+   "turnos": 70,
+   "tools": 76,
+   "pct": 28.0
+  },
+  "lider (sessão principal)": {
+   "invocacoes": 1,
+   "usd": 4.47,
+   "tokens_saida": 75559,
+   "turnos": 61,
+   "tools": 53,
+   "pct": 15.6
+  },
+  "revisor": {
+   "invocacoes": 1,
+   "usd": 3.63,
+   "tokens_saida": 73456,
+   "turnos": 35,
+   "tools": 48,
+   "pct": 12.6
+  },
+  "seguranca": {
+   "invocacoes": 1,
+   "usd": 2.07,
+   "tokens_saida": 34797,
+   "turnos": 32,
+   "tools": 34,
+   "pct": 7.2
+  },
+  "eng-infra": {
+   "invocacoes": 1,
+   "usd": 1.16,
+   "tokens_saida": 31895,
+   "turnos": 22,
+   "tools": 25,
+   "pct": 4.0
+  },
+  "qualidade": {
+   "invocacoes": 1,
+   "usd": 0.96,
+   "tokens_saida": 21660,
+   "turnos": 14,
+   "tools": 16,
+   "pct": 3.3
+  }
+ },
+ "por_invocacao": [
+  {
+   "inp": 166,
+   "cw": 213178,
+   "cr": 7174313,
+   "out": 75559,
+   "peso": 1361864.8,
+   "turnos": 61,
+   "tools": 53,
+   "modelos": {
+    "claude-opus-5-5": 108
+   },
+   "tipo": "lider (sessão principal)",
+   "descricao": "",
+   "inicio": "",
+   "usd": 4.4657
+  },
+  {
+   "inp": 126,
+   "cw": 872237,
+   "cr": 7228190,
+   "out": 150488,
+   "peso": 2565681.25,
+   "turnos": 57,
+   "tools": 140,
+   "modelos": {
+    "claude-opus-5-5": 185
+   },
+   "tipo": "regras-negocio",
+   "descricao": "INGERIR ata de reunião de repasse",
+   "inicio": "2026-12-11T03:35:55.737Z",
+   "usd": 8.4131
+  },
+  {
+   "inp": 144,
+   "cw": 435161,
+   "cr": 10917602,
+   "out": 163339,
+   "peso": 2452550.45,
+   "turnos": 70,
+   "tools": 76,
+   "modelos": {
+    "claude-opus-5-5": 182
+   },
+   "tipo": "eng-dados",
+   "descricao": "Build repasse SQL, testes e DAG",
+   "inicio": "2026-12-11T03:50:59.272Z",
+   "usd": 8.0421
+  },
+  {
+   "inp": 48,
+   "cw": 97575,
+   "cr": 728616,
+   "out": 31895,
+   "peso": 354353.35,
+   "turnos": 22,
+   "tools": 25,
+   "modelos": {
+    "claude-opus-5-5": 36
+   },
+   "tipo": "eng-infra",
+   "descricao": "Terraform acesso PagaFácil, adquirente, segredos",
+   "inicio": "2026-12-11T03:50:59.275Z",
+   "usd": 1.162
+  },
+  {
+   "inp": 66,
+   "cw": 201960,
+   "cr": 2051318,
+   "out": 34797,
+   "peso": 631632.8,
+   "turnos": 32,
+   "tools": 34,
+   "modelos": {
+    "claude-opus-5-5": 61
+   },
+   "tipo": "seguranca",
+   "descricao": "Auditoria de segurança iter1",
+   "inicio": "2026-12-11T04:06:19.006Z",
+   "usd": 2.0712
+  },
+  {
+   "inp": 72,
+   "cw": 298720,
+   "cr": 3649136,
+   "out": 73456,
+   "peso": 1105665.6,
+   "turnos": 35,
+   "tools": 48,
+   "modelos": {
+    "claude-opus-5-5": 96
+   },
+   "tipo": "revisor",
+   "descricao": "Revisão final iteração 1",
+   "inicio": "2026-12-11T04:11:17.122Z",
+   "usd": 3.6256
+  },
+  {
+   "inp": 32,
+   "cw": 111467,
+   "cr": 453420,
+   "out": 21660,
+   "peso": 293007.75,
+   "turnos": 14,
+   "tools": 16,
+   "modelos": {
+    "claude-sonnet-5-5": 24
+   },
+   "tipo": "qualidade",
+   "descricao": "Registrar iteração 1",
+   "inicio": "2026-12-11T04:19:10.098Z",
+   "usd": 0.9608
+  }
+ ]
+}

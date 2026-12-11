@@ -1,0 +1,6 @@
+{"passo": "regras", "exit": 0, "dur_s": 231, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 0.9829386, "turnos": 2, "is_error": false}
+{"passo": "respostas", "exit": 0, "dur_s": 325, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 2.212512, "turnos": 2, "is_error": false}
+{"passo": "respostas2", "exit": 0, "dur_s": 104, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 2.7436528, "turnos": 2, "is_error": false}
+{"passo": "squad", "exit": 0, "dur_s": 994, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 7.9758612, "turnos": 1, "is_error": false}
+{"passo": "continuar-1", "exit": 0, "dur_s": 1937, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 26.102556399999994, "turnos": 3, "is_error": false}
+{"passo": "decisao-1", "exit": 0, "dur_s": 179, "session_id": "ec3acf26-5c02-4cd3-865e-1602ff020aa8", "custo_usd": 28.74029749999999, "turnos": 14, "is_error": false}

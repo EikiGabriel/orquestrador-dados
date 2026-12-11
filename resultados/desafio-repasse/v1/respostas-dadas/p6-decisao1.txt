@@ -1,0 +1,4 @@
+Respostas:
+1. (validação das DAGs / vendas_diario) Decidam vocês com base no dado, registrem como premissa e sigam.
+2. Opção (b): não autorizo iteração extra. Encerrem com backlog, registrando os dois casos como risco com as consultas de detecção.
+3. (Q-5) Decidam vocês com base no dado, registrem como premissa e sigam.

@@ -1,0 +1,15 @@
+{
+  "name": "data-squad-marketplace",
+  "description": "Marketplace do Data Squad: squad de agentes para pipelines de dados no Claude Code.",
+  "owner": {
+    "name": "Eiki Gabriel"
+  },
+  "plugins": [
+    {
+      "name": "data-squad",
+      "source": "./plugin",
+      "description": "Squad de agentes para pipelines de dados com economia de tokens embutida.",
+      "category": "data"
+    }
+  ]
+}

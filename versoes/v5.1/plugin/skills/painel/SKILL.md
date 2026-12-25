@@ -1,0 +1,24 @@
+---
+name: painel
+description: Explica como abrir o painel ao vivo do squad (agentes trabalhando em tempo real, linha do tempo e documentos do projeto). Use quando o usuário pedir /painel ou quiser ver os agentes trabalhando.
+argument-hint: "[--demo]"
+disable-model-invocation: true
+---
+
+# Painel ao vivo do squad
+
+Pedido: $ARGUMENTS
+
+O painel é uma página local, servida por um script Python sem dependências, que lê o que os hooks gravam. Não rode o servidor por esta sessão: ele precisa continuar aberto enquanto o squad trabalha. Responda ao usuário com estes passos, em até 8 linhas:
+
+1. Num **terminal à parte**, na raiz do projeto: `python3 .squad/bin/squad_painel.py`. O navegador abre em http://127.0.0.1:8765. Use `--porta 9000` se a porta estiver ocupada.
+2. Sem um run ainda, ou só para conhecer: `python3 .squad/bin/squad_painel.py --demo` simula um run do desafio do repasse, sem custo.
+3. O que aparece:
+   - cada agente num cartão: missão, ação atual, última fala, modelo e custo;
+   - a linha do tempo, com filtro por agente;
+   - as etapas do run;
+   - critérios de aceite, perguntas, tickets e relatórios;
+   - **📄 Documentos**: perfil do projeto, regras, relatórios do run e o prompt de cada agente.
+4. Run já terminado (por exemplo, do kit de benchmark): `python3 .squad/bin/squad_painel.py --raiz <pasta do workspace>` e o botão **▶ Replay**.
+
+Se `.squad/bin/squad_painel.py` não existir, o projeto foi instalado com uma versão anterior à 5.1: rode `/data-squad:squad-init` (ou `python3 install.py <projeto> --force`) para atualizar.

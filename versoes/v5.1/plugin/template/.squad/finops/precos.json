@@ -1,0 +1,33 @@
+{
+  "_comentario": "Preços de LISTA da API da Anthropic (US$ por milhão de tokens), conferidos em 2026-12-09 em https://platform.claude.com/docs/en/about-claude/pricing. Confira antes de usar: preços mudam, e seu contrato, região ou plano pode ser diferente (em planos de assinatura do Claude Code o valor é uma referência equivalente de API, não a sua fatura). A chave casa pelo trecho de nome MAIS LONGO contido no id do modelo. cache_escrita = escrita de cache de 5 minutos; cache_escrita_1h = escrita de 1 hora (2× a entrada). Haiku 5.5: preço para prompts de até 100 mil tokens (acima disso é mais caro e não está modelado aqui).",
+  "moeda": "USD",
+  "verificado_em": "2026-12-09",
+  "fonte": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "modelos": {
+    "opus-5-5": {
+      "entrada_por_mtok": 4.0,
+      "saida_por_mtok": 20.0,
+      "cache_leitura_por_mtok": 0.2,
+      "cache_escrita_por_mtok": 5.0,
+      "cache_escrita_1h_por_mtok": 8.0
+    },
+    "sonnet-5-5": {
+      "entrada_por_mtok": 2.0,
+      "saida_por_mtok": 10.0,
+      "cache_leitura_por_mtok": 0.1,
+      "cache_escrita_por_mtok": 2.5,
+      "cache_escrita_1h_por_mtok": 4.0
+    },
+    "haiku-5-5": {
+      "entrada_por_mtok": 0.1,
+      "saida_por_mtok": 0.5,
+      "cache_leitura_por_mtok": 0.01,
+      "cache_escrita_por_mtok": 0.125,
+      "cache_escrita_1h_por_mtok": 0.2
+    }
+  },
+  "servicos": {
+    "_exemplo-bigquery_on_demand_por_tib": 0,
+    "_exemplo-gcs_standard_por_gib_mes": 0
+  }
+}

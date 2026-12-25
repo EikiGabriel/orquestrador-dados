@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Squad · painel</title>
+<style>
+:root{
+  --bg:#0d1117; --painel:#151b23; --painel2:#1b232d; --borda:#2a3441; --texto:#e6edf3; --fraco:#8b98a8; --muito-fraco:#5b6675;
+  --ok:#3fb950; --alerta:#d29922; --erro:#f85149; --acento:#7c9cff; --raio:10px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--texto);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--borda);background:var(--painel);flex-wrap:wrap}
+.marca{font-weight:700;letter-spacing:.2px}
+.marca small{color:var(--fraco);font-weight:500;margin-left:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--borda);border-radius:999px;background:var(--painel2);color:var(--fraco);font-size:12px;white-space:nowrap}
+.chip b{color:var(--texto);font-weight:600}
+.espaco{flex:1}
+.btn{border:1px solid var(--borda);background:var(--painel2);padding:5px 11px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--acento)}
+.btn.ativo{background:var(--acento);border-color:var(--acento);color:#0b1020}
+select{background:var(--painel2);border:1px solid var(--borda);border-radius:8px;padding:5px 8px;max-width:360px}
+.vivo{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fraco)}
+.vivo i{width:8px;height:8px;border-radius:50%;background:var(--muito-fraco)}
+.vivo.on i{background:var(--ok);box-shadow:0 0 0 0 rgba(63,185,80,.6);animation:pulso 1.6s infinite}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(63,185,80,.55)}70%{box-shadow:0 0 0 8px rgba(63,185,80,0)}100%{box-shadow:0 0 0 0 rgba(63,185,80,0)}}
+
+.etapas{display:flex;gap:0;padding:10px 16px;border-bottom:1px solid var(--borda);background:var(--bg);overflow-x:auto}
+.etapa{display:flex;align-items:center;gap:8px;color:var(--muito-fraco);font-size:13px;white-space:nowrap}
+.etapa .bola{width:22px;height:22px;border-radius:50%;border:2px solid var(--borda);display:grid;place-items:center;font-size:11px;font-weight:700}
+.etapa .linha{width:38px;height:2px;background:var(--borda);margin:0 8px}
+.etapa.feita{color:var(--fraco)} .etapa.feita .bola{background:var(--ok);border-color:var(--ok);color:#06210d}
+.etapa.atual{color:var(--texto)} .etapa.atual .bola{border-color:var(--acento);color:var(--acento);animation:pulsoAzul 1.8s infinite}
+@keyframes pulsoAzul{0%{box-shadow:0 0 0 0 rgba(124,156,255,.6)}70%{box-shadow:0 0 0 7px rgba(124,156,255,0)}100%{box-shadow:0 0 0 0 rgba(124,156,255,0)}}
+
+main{display:grid;grid-template-columns:300px 1fr 400px;min-height:0}
+@media (max-width:1300px){main{grid-template-columns:260px 1fr 340px}}
+.coluna{min-height:0;overflow:auto;padding:14px}
+.coluna+.coluna{border-left:1px solid var(--borda)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--fraco);margin:4px 0 8px;font-weight:600}
+.caixa{background:var(--painel);border:1px solid var(--borda);border-radius:var(--raio);padding:10px 12px;margin-bottom:12px}
+.caixa p{margin:0 0 6px}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{padding:5px 0;border-top:1px dashed var(--borda);font-size:13px;color:#c9d3de}
+.lista li:first-child{border-top:0}
+.vazio{color:var(--muito-fraco);font-size:13px;font-style:italic}
+.sev{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:6px}
+.sev.ALTA,.sev.CRITICA{background:rgba(248,81,73,.18);color:#ff8a80}
+.sev.MEDIA{background:rgba(210,153,34,.18);color:#f0c060}
+.sev.BAIXA{background:rgba(139,152,168,.18);color:var(--fraco)}
+
+/* sala */
+.sala{position:relative}
+.grupo{margin-bottom:14px}
+.grupo>h2{display:flex;align-items:center;gap:8px}
+.grupo>h2::after{content:"";flex:1;height:1px;background:var(--borda)}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cartao{position:relative;background:var(--painel);border:1px solid var(--borda);border-radius:var(--raio);padding:10px 12px;cursor:pointer;transition:border-color .25s, box-shadow .25s, opacity .25s;min-height:118px;opacity:.6}
+.cartao:hover{opacity:1}
+.cartao.filtrado{outline:2px solid var(--acento)}
+.cartao .topo{display:flex;align-items:center;gap:9px}
+.avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#0b1020;flex:none}
+.cartao .nome{font-weight:650;line-height:1.15}
+.cartao .papel{color:var(--fraco);font-size:11.5px}
+.cartao .estado{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--borda);color:var(--fraco);white-space:nowrap}
+.cartao .missao{margin-top:8px;font-size:12px;color:var(--fraco)}
+.cartao .missao b{color:#c9d3de;font-weight:600}
+.cartao .agora{margin-top:6px;font-family:var(--mono);font-size:11.5px;color:#c9d3de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cartao .fala{margin-top:8px;position:relative;background:var(--painel2);border:1px solid var(--borda);border-radius:8px;padding:7px 9px;font-size:12.5px;color:#dfe6ee;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.cartao .fala.nova{animation:surgir .5s ease}
+@keyframes surgir{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.cartao .rodape{display:flex;gap:10px;margin-top:8px;font-size:11px;color:var(--muito-fraco)}
+.cartao .modelo{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--painel2);border:1px solid var(--borda);color:var(--fraco);margin-left:4px}
+.cartao.trabalhando{opacity:1;border-color:var(--cor);box-shadow:0 0 0 1px var(--cor), 0 0 22px -8px var(--cor)}
+.cartao.trabalhando .estado{color:var(--cor);border-color:var(--cor)}
+.cartao.trabalhando .estado::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--cor);margin-right:6px;animation:piscar 1s infinite}
+@keyframes piscar{50%{opacity:.2}}
+.cartao.chamado{opacity:1;border-style:dashed;border-color:var(--cor)}
+.cartao.concluido{opacity:.95}
+.cartao.concluido .estado{color:var(--ok);border-color:rgba(63,185,80,.5)}
+.cartao.aguardando{opacity:1;border-color:var(--alerta);box-shadow:0 0 0 1px var(--alerta)}
+.cartao.aguardando .estado{color:var(--alerta);border-color:var(--alerta)}
+.cartao.lider{grid-column:span 2}
+.grupo.comando .cartoes{grid-template-columns:minmax(240px,1fr) minmax(300px,1.6fr) minmax(240px,1fr)}
+.cartao .topo{flex-wrap:wrap}
+.grupo.comando .cartao.lider{grid-column:auto}
+.cartao.flash{animation:flash .9s ease}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--cor)}100%{box-shadow:none}}
+svg.cabos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.cabos path{fill:none;stroke-width:2;stroke-dasharray:6 6;animation:correr 1s linear infinite;opacity:.9;transition:opacity 1.2s}
+@keyframes correr{to{stroke-dashoffset:-24}}
+
+/* linha do tempo */
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.feed{display:flex;flex-direction:column;gap:2px}
+.item{display:grid;grid-template-columns:52px 22px 1fr;gap:8px;padding:6px 6px;border-radius:8px;align-items:start}
+.item:hover{background:var(--painel)}
+.item .hora{font-family:var(--mono);font-size:11px;color:var(--muito-fraco);padding-top:2px}
+.item .mini{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:9px;font-weight:800;color:#0b1020}
+.item .corpo{font-size:13px;min-width:0}
+.item .quem{font-weight:600;margin-right:6px}
+.item .tipo{font-size:11px;color:var(--fraco);margin-right:6px}
+.item .txt{color:#c9d3de;word-wrap:break-word}
+.item.fala .txt,.item.raciocinio .txt{font-style:italic;color:#e6edf3}
+.item.humano{background:rgba(124,156,255,.08)}
+.item.aguardando{background:rgba(210,153,34,.08)}
+.item.bloqueio{background:rgba(248,81,73,.09)}
+.item.bloqueio .txt{color:#ffb4ae}
+.item .prompt{margin-top:6px;padding:8px;border-radius:8px;background:var(--painel2);border:1px solid var(--borda);font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;display:none}
+.item.aberto .prompt{display:block}
+a.doc{color:var(--acento);text-decoration:none;cursor:pointer}
+a.doc:hover{text-decoration:underline}
+
+/* documentos */
+.gaveta{position:fixed;inset:0;display:none;z-index:20}
+.gaveta.aberta{display:block}
+.gaveta .fundo{position:absolute;inset:0;background:rgba(1,4,9,.55)}
+.gaveta .folha{position:absolute;top:0;right:0;bottom:0;width:min(1100px,92vw);background:var(--bg);border-left:1px solid var(--borda);display:grid;grid-template-columns:300px 1fr;grid-template-rows:auto 1fr}
+.gaveta .cab{grid-column:1/3;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--borda);background:var(--painel)}
+.arvore{overflow:auto;padding:10px;border-right:1px solid var(--borda)}
+.arvore h3{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--fraco);margin:12px 4px 4px}
+.arvore a{display:block;padding:5px 8px;border-radius:6px;color:#c9d3de;cursor:pointer;font-size:13px;text-decoration:none}
+.arvore a:hover{background:var(--painel)}
+.arvore a.sel{background:var(--painel2);color:var(--texto);outline:1px solid var(--borda)}
+.leitor{overflow:auto;padding:18px 26px}
+.md h1{font-size:22px;margin:4px 0 12px} .md h2{font-size:15px;text-transform:none;letter-spacing:0;color:var(--texto);margin:20px 0 8px;border-bottom:1px solid var(--borda);padding-bottom:4px}
+.md h3{font-size:14px;margin:16px 0 6px} .md h4{font-size:13px;margin:12px 0 4px;color:var(--fraco)}
+.md p{margin:6px 0} .md ul,.md ol{margin:6px 0 6px 22px;padding:0} .md li{margin:2px 0}
+.md code{font-family:var(--mono);font-size:12px;background:var(--painel2);padding:1px 5px;border-radius:5px;border:1px solid var(--borda)}
+.md pre{background:var(--painel);border:1px solid var(--borda);border-radius:8px;padding:10px;overflow:auto}
+.md pre code{border:0;background:none;padding:0}
+.md table{border-collapse:collapse;margin:8px 0;font-size:12.5px;display:block;overflow:auto}
+.md th,.md td{border:1px solid var(--borda);padding:5px 8px;text-align:left;vertical-align:top}
+.md th{background:var(--painel)}
+.md blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--acento);color:var(--fraco);background:var(--painel)}
+.md hr{border:0;border-top:1px solid var(--borda);margin:14px 0}
+.md a{color:var(--acento)}
+.bloco-squad{border:1px solid var(--borda);border-radius:8px;background:var(--painel);padding:8px 10px;margin:10px 0}
+.bloco-squad .rot{font-size:11px;color:var(--fraco);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.bloco-squad .kv{display:flex;flex-wrap:wrap;gap:6px}
+.bloco-squad .kv span{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--painel2);border:1px solid var(--borda)}
+.frontmatter{font-size:12px;color:var(--fraco);border:1px dashed var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:12px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="marca">Data Squad <small id="projNome">painel</small></div>
+    <select id="selRun" title="Run"></select>
+    <span class="chip" id="chModo">modo <b>–</b></span>
+    <span class="chip" id="chIter">iteração <b>–</b></span>
+    <span class="chip" id="chCusto">custo <b>–</b></span>
+    <span class="chip" id="chVeredito" style="display:none"></span>
+    <span class="espaco"></span>
+    <span class="vivo" id="vivo"><i></i><span>ao vivo</span></span>
+    <button class="btn" id="btReplay" title="Repetir o run do começo">▶ Replay</button>
+    <select id="selVel" title="Velocidade do replay"><option value="1">1×</option><option value="4" selected>4×</option><option value="15">15×</option></select>
+    <button class="btn" id="btDocs">📄 Documentos</button>
+  </header>
+  <div class="etapas" id="etapas"></div>
+  <main>
+    <div class="coluna" id="colMissao">
+      <h2>Objetivo do projeto</h2>
+      <div class="caixa" id="cxObjetivo"><span class="vazio">carregando…</span></div>
+      <h2>Tarefa deste run</h2>
+      <div class="caixa" id="cxTarefa"><span class="vazio">–</span></div>
+      <h2>Critérios de aceite</h2>
+      <div class="caixa"><ul class="lista" id="lsCA"></ul></div>
+      <h2>Perguntas e decisões</h2>
+      <div class="caixa"><ul class="lista" id="lsPerg"></ul></div>
+      <h2>Tickets da última revisão</h2>
+      <div class="caixa"><ul class="lista" id="lsTk"></ul></div>
+      <h2>Relatórios do run</h2>
+      <div class="caixa"><ul class="lista" id="lsRel"></ul></div>
+    </div>
+    <div class="coluna sala" id="sala">
+      <svg class="cabos" id="cabos"></svg>
+      <div id="grupos"></div>
+    </div>
+    <div class="coluna">
+      <h2>Linha do tempo</h2>
+      <div class="filtros" id="filtros"></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </main>
+</div>
+
+<div class="gaveta" id="gaveta">
+  <div class="fundo" data-fechar></div>
+  <div class="folha">
+    <div class="cab"><b>Documentos</b><span class="chip" id="docCaminho"></span><span class="espaco"></span><button class="btn" data-fechar>Fechar (Esc)</button></div>
+    <div class="arvore" id="arvore"></div>
+    <div class="leitor"><div class="md" id="leitor"><p class="vazio">Escolha um documento à esquerda.</p></div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const AG = {
+  humano:{nome:"Você",papel:"responde as perguntas do squad",cor:"#e6edf3",sig:"VC",grupo:"comando"},
+  lider:{nome:"Líder",papel:"coordena o run e decide o próximo passo",cor:"#a78bfa",sig:"LD",grupo:"comando"},
+  scripts:{nome:"Scripts (squad.py)",papel:"varredura, contrato, mutações, contabilidade",cor:"#94a3b8",sig:"PY",grupo:"comando"},
+  "regras-negocio":{nome:"Regras de negócio",papel:"regras, brief e auditoria",cor:"#facc15",sig:"RN",grupo:"entender"},
+  "perfilador-dados":{nome:"Perfilador",papel:"mede o dado real",cor:"#22d3ee",sig:"PF",grupo:"entender"},
+  "explorador-impacto":{nome:"Explorador de impacto",papel:"quem depende do quê",cor:"#60a5fa",sig:"EX",grupo:"entender"},
+  "eng-dados":{nome:"Eng. de dados",papel:"SQL, testes e publicação",cor:"#4ade80",sig:"ED",grupo:"construir"},
+  "eng-infra":{nome:"Eng. de infra",papel:"Terraform e IAM, nunca aplica",cor:"#38bdf8",sig:"EI",grupo:"construir"},
+  "eng-orquestracao":{nome:"Eng. de orquestração",papel:"DAGs e agendamento",cor:"#c084fc",sig:"EO",grupo:"construir"},
+  "seguranca":{nome:"Segurança",papel:"IAM, segredos, injeção, LGPD",cor:"#f87171",sig:"SG",grupo:"auditar"},
+  "testador-adversarial":{nome:"Testador adversarial",papel:"testes de caixa-preta",cor:"#f472b6",sig:"TA",grupo:"auditar"},
+  "revisor":{nome:"Revisor",papel:"portão final e veredito",cor:"#fb923c",sig:"RV",grupo:"auditar"},
+  "documentador":{nome:"Documentador",papel:"docs do que mudou",cor:"#fde047",sig:"DC",grupo:"fechar"},
+};
+const GRUPOS = [["comando","Comando"],["entender","Entender"],["construir","Construir"],["auditar","Auditar"],["fechar","Fechar"]];
+const ETAPAS = [["inicio","Início"],["entender","Entender"],["plano","Plano"],["build","Build"],["auditoria","Auditorias"],["revisao","Revisão"],["fim","Encerramento"]];
+const TIPO = {fala:["💭","diz"],raciocinio:["🧠","pensa"],ferramenta:["•",""],delegacao:["➡️","chama"],inicio_agente:["▶","entrou"],
+  fim_agente:["✅","entregou"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
+const CAT = {ler:"📖",escrever:"✍️",executar:"⚙️",script:"🧮",pesquisar:"🔎",delegar:"➡️",outro:"•"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let RUN = null, AUTO = true, POS = 0, EVENTOS = [], ESTADO = {}, FILTRO = null, REPLAY = null, INFO = {agentes:{}}, DOC_ATUAL = null, DOC_MTIME = {};
+const cartaoDe = {};
+
+function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null}; return o; }
+
+/* ---------- montagem ---------- */
+function montarSala(){
+  const g = $("#grupos"); g.innerHTML = "";
+  for (const [gid, titulo] of GRUPOS){
+    const sec = document.createElement("div"); sec.className="grupo " + gid;
+    sec.innerHTML = `<h2>${titulo}</h2><div class="cartoes"></div>`;
+    const box = sec.querySelector(".cartoes");
+    for (const [k,a] of Object.entries(AG)){
+      if (a.grupo!==gid) continue;
+      const c = document.createElement("div");
+      c.className = "cartao" + (k==="lider" ? " lider" : ""); c.dataset.ag = k; c.style.setProperty("--cor", a.cor);
+      c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}">${a.sig}</div>
+        <div><div class="nome">${a.nome}<span class="modelo" style="display:none"></span></div><div class="papel">${a.papel}</div></div>
+        <span class="estado">ocioso</span></div>
+        <div class="missao" style="display:none"></div><div class="agora"></div><div class="fala" style="display:none"></div>
+        <div class="rodape"><span class="acoes"></span><span class="tempo"></span><span class="tok"></span></div>`;
+      c.onclick = () => { FILTRO = FILTRO===k ? null : k; desenharFiltros(); desenharFeed(); };
+      box.appendChild(c); cartaoDe[k]=c;
+    }
+    g.appendChild(sec);
+  }
+}
+function montarEtapas(feitas){
+  const atual = ETAPAS.findIndex(([k]) => !feitas.includes(k));
+  $("#etapas").innerHTML = ETAPAS.map(([k,n],i) => {
+    const cls = feitas.includes(k) ? "feita" : (i===atual && RUN ? "atual" : "");
+    return `<div class="etapa ${cls}"><span class="bola">${feitas.includes(k)?"✓":i+1}</span>${n}${i<ETAPAS.length-1?'<span class="linha"></span>':''}</div>`;
+  }).join("");
+}
+
+/* ---------- eventos -> estado dos agentes ---------- */
+function chave(ag){ return AG[ag] ? ag : (ag||"").split(":").pop(); }
+function aplicar(e, animar){
+  const ag = chave(e.agente); const s = ESTADO[ag]; if (!s) return;
+  s.ultima = e.ts;
+  if (e.ev==="ferramenta"){
+    s.status="trabalhando"; s.acoes++; s.agora=(CAT[e.categoria]||"•")+" "+e.texto; if(!s.inicio) s.inicio=e.ts;
+    if (e.categoria==="script"){ const sc=ESTADO.scripts; sc.status="trabalhando"; sc.acoes++; sc.agora="🧮 "+e.texto.replace(/^script:\s*/,""); sc.ultima=e.ts; pulsar("scripts",animar); setTimeout(()=>{ if(sc.ultima===e.ts){sc.status="concluido"; desenharCartao("scripts");} }, REPLAY?300:4000); desenharCartao("scripts"); }
+  } else if (e.ev==="fala" || e.ev==="raciocinio"){
+    s.fala = e.texto; s.falaNova = animar; if (s.status!=="concluido") s.status="trabalhando";
+  } else if (e.ev==="delegacao"){
+    s.status="trabalhando"; s.acoes++; s.agora="➡️ chamando "+(AG[e.para]?.nome||e.para);
+    const d = ESTADO[e.para]; if (d){ d.status="chamado"; d.missao=e.texto; d.prompt=e.prompt; d.inicio=null; d.acoes=0; d.agora="esperando para começar"; if(e.modelo) d.modelo=e.modelo; d.fala=""; desenharCartao(e.para); if(animar) cabo("lider", e.para); }
+  } else if (e.ev==="inicio_agente"){
+    s.status="trabalhando"; s.inicio=e.ts; s.agora="começando…";
+  } else if (e.ev==="fim_agente"){
+    s.status="concluido"; s.agora="✅ entregou"; if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
+  } else if (e.ev==="humano"){
+    s.status="concluido"; s.fala=e.texto; s.falaNova=animar; const l=ESTADO.lider; l.status="trabalhando"; l.agora="📨 lendo a sua resposta"; desenharCartao("lider");
+  } else if (e.ev==="aguardando"){
+    s.status = /\?/.test(e.texto||"") ? "aguardando" : "concluido"; s.agora = s.status==="aguardando" ? "⏸ esperando você responder" : "⏸ terminou a vez";
+    if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
+  } else if (e.ev==="bloqueio"){
+    s.agora="⛔ "+e.texto;
+  }
+  desenharCartao(ag); if (animar) pulsar(ag, true);
+}
+function pulsar(ag, animar){ const c=cartaoDe[ag]; if(!c||!animar) return; c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+
+function rel(ts){ if(!ts) return ""; const s=Math.max(0,(Date.now()-Date.parse(ts))/1000); if (REPLAY) return ""; return s<60?`há ${s|0}s`:s<3600?`há ${(s/60)|0} min`:`há ${(s/3600)|0} h`; }
+const ROTULO = {ocioso:"ocioso",chamado:"chamado",trabalhando:"trabalhando",concluido:"concluído",aguardando:"esperando você"};
+function desenharCartao(ag){
+  const c = cartaoDe[ag]; const s = ESTADO[ag]; if (!c||!s) return;
+  let st = s.status;
+  if (st==="trabalhando" && !REPLAY && s.ultima && Date.now()-Date.parse(s.ultima) > 180000) st = "concluido";
+  c.className = "cartao " + st + (ag==="lider"?" lider":"") + (FILTRO===ag?" filtrado":"");
+  c.querySelector(".estado").textContent = ROTULO[st]||st;
+  const mi = c.querySelector(".missao"); mi.style.display = s.missao ? "" : "none"; mi.innerHTML = s.missao ? `<b>Missão:</b> ${esc(s.missao)}` : "";
+  c.querySelector(".agora").textContent = s.agora || (st==="ocioso" ? "" : "");
+  const f = c.querySelector(".fala"); f.style.display = s.fala ? "" : "none";
+  if (s.fala && f.textContent !== s.fala){ f.textContent = s.fala; if (s.falaNova){ f.classList.remove("nova"); void f.offsetWidth; f.classList.add("nova"); } }
+  const md = c.querySelector(".modelo"); const modelo = s.modelo || INFO.agentes?.[ag]?.modelo; md.style.display = modelo ? "" : "none"; md.textContent = modelo||"";
+  c.querySelector(".acoes").textContent = s.acoes ? `${s.acoes} ${s.acoes===1?"ação":"ações"}` : "";
+  c.querySelector(".tempo").textContent = s.ultima ? rel(s.ultima) : "";
+  const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)}` : "";
+}
+let CUSTO = {};
+function cabo(de, para){
+  const svg=$("#cabos"), sala=$("#sala"), a=cartaoDe[de], b=cartaoDe[para]; if(!a||!b) return;
+  const r0=sala.getBoundingClientRect(), ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
+  const x1=ra.left+ra.width/2-r0.left+sala.scrollLeft, y1=ra.bottom-r0.top+sala.scrollTop;
+  const x2=rb.left+rb.width/2-r0.left+sala.scrollLeft, y2=rb.top-r0.top+sala.scrollTop;
+  const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+  const my=(y1+y2)/2; p.setAttribute("d",`M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`);
+  p.setAttribute("stroke", AG[para]?.cor || "#7c9cff"); svg.appendChild(p);
+  setTimeout(()=>{p.style.opacity=0}, 3500); setTimeout(()=>p.remove(), 5000);
+}
+
+/* ---------- linha do tempo ---------- */
+const DOC_RX = /((?:\.squad\/(?:runs\/[\w.-]+\/[\w.-]+|context\/[\w.-]+|project)|docs\/squad\/[\w./-]+)\.md)/g;
+function linkar(t){ return esc(t).replace(DOC_RX, m => `<a class="doc" data-doc="${m}">${m.split("/").pop()}</a>`); }
+function hora(ts){ try{ return new Date(ts).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }catch(_){ return ""; } }
+function itemHTML(e){
+  const ag = chave(e.agente), a = AG[ag] || {nome:ag,cor:"#888",sig:"?"};
+  const [ic, verbo] = TIPO[e.ev] || ["•",""];
+  let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
+            e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` : linkar(e.texto||"");
+  return `<div class="item ${e.ev}" data-ag="${ag}">
+    <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}">${a.sig}</span>
+    <div class="corpo"><span class="quem" style="color:${a.cor}">${esc(a.nome)}</span>${verbo?`<span class="tipo">${ic} ${verbo}</span>`:""}<span class="txt">${txt}</span>
+    ${e.prompt?`<div class="prompt">${esc(e.prompt)}</div>`:""}</div></div>`;
+}
+let FEED_N = 0;
+function desenharFeed(){
+  const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO));
+  const feed = $("#feed"); feed.innerHTML = lista.slice(-400).reverse().map(itemHTML).join("") ||
+    `<p class="vazio">Nenhuma atividade ainda. Rode <code>/squad &lt;tarefa&gt;</code> no Claude Code: o que cada agente faz aparece aqui.</p>`;
+  FEED_N = lista.length;
+}
+function desenharFiltros(){
+  const presentes = [...new Set(EVENTOS.map(e => chave(e.agente)))].filter(k => AG[k]);
+  $("#filtros").innerHTML = `<button class="btn ${!FILTRO?"ativo":""}" data-f="">todos</button>` +
+    presentes.map(k => `<button class="btn ${FILTRO===k?"ativo":""}" data-f="${k}" style="border-color:${AG[k].cor}55">${esc(AG[k].nome)}</button>`).join("");
+  for (const k in cartaoDe) desenharCartao(k);
+}
+document.addEventListener("click", ev => {
+  const f = ev.target.closest("[data-f]"); if (f){ FILTRO = f.dataset.f || null; desenharFiltros(); desenharFeed(); return; }
+  const d = ev.target.closest("[data-doc]"); if (d){ abrirDocs(d.dataset.doc); return; }
+  const it = ev.target.closest(".item.delegacao"); if (it) it.classList.toggle("aberto");
+  if (ev.target.closest("[data-fechar]")) fecharDocs();
+});
+document.addEventListener("keydown", e => { if (e.key==="Escape") fecharDocs(); });
+
+/* ---------- missão / run ---------- */
+function li(arr, vazio){ return arr && arr.length ? arr.map(x => `<li>${x}</li>`).join("") : `<li class="vazio">${vazio}</li>`; }
+async function carregarRun(){
+  if (!RUN) return;
+  const r = await (await fetch(`/api/run?id=${encodeURIComponent(RUN)}`)).json(); if (!r) return;
+  $("#cxTarefa").innerHTML = `<p>${linkar(r.tarefa.replace(/^#.*\n+/,"")).replace(/\n/g,"<br>") || "–"}</p>`;
+  $("#lsCA").innerHTML = li(r.ca.map(linkar), "aparecem quando o brief ficar pronto");
+  $("#lsPerg").innerHTML = li(r.perguntas.concat(r.premissas).map(linkar), "nenhuma pergunta registrada ainda");
+  $("#lsTk").innerHTML = li(r.tickets.map(t => `<span class="sev ${esc(t.sev)}">${esc(t.sev)}</span><b>${esc(t.id)}</b> → ${esc(t.dono)} <span class="vazio">${esc(t.origem)}</span>`), r.veredito ? "sem tickets" : "sem revisão ainda")
+    + (r.riscos && r.riscos !== "nenhum" ? `<li><b>Riscos aceitos:</b> ${esc(r.riscos)}</li>` : "");
+  $("#lsRel").innerHTML = li(r.relatorios.map(x => `<a class="doc" data-doc=".squad/runs/${esc(RUN)}/${esc(x.arquivo)}">${esc(x.arquivo.replace(/\.md$/,""))}</a> <span class="vazio">${esc(x.status)}${x.achados?" · "+esc(x.achados):""}</span>`), "nenhum relatório ainda");
+  montarEtapas(r.etapas || []);
+  const e = r.estado || {};
+  $("#chModo").innerHTML = `modo <b>${esc(e.modo||"–")}</b>`;
+  $("#chIter").innerHTML = `iteração <b>${esc(e.iter||"–")}</b>`;
+  CUSTO = {}; if (r.custo){ for (const a of r.custo.por_agente||[]) if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo;
+    const orc = INFO.projeto?.orcamento; const tem = (r.custo.por_agente||[]).length;
+    $("#chCusto").innerHTML = tem ? `custo <b>US$ ${r.custo.total.toFixed(2)}</b>${orc?` de ${esc(orc)}`:""}` : `custo <b>–</b>${orc?` · orçamento ${esc(orc)}`:""}`; }
+  const v = $("#chVeredito"); if (r.veredito){ v.style.display=""; v.innerHTML=`veredito <b>${esc(r.veredito)}</b>`; } else v.style.display="none";
+  for (const x of r.relatorios){ const cam=`.squad/runs/${RUN}/${x.arquivo}`; if (DOC_ATUAL===cam && DOC_MTIME[cam] && DOC_MTIME[cam]!==x.mtime) abrirDoc(cam, true); DOC_MTIME[cam]=x.mtime; }
+}
+async function carregarGeral(){
+  INFO = await (await fetch("/api/geral")).json();
+  const p = INFO.projeto || {};
+  $("#projNome").textContent = (p.nome || INFO.raiz) + (INFO.demo ? " · demonstração" : "");
+  $("#cxObjetivo").innerHTML = p.objetivo ? `<p>${esc(p.objetivo)}</p>${p.consumidores?`<p class="vazio" style="font-style:normal">Consumidores: ${esc(p.consumidores)}</p>`:""}<p><a class="doc" data-doc=".squad/project.md">abrir o perfil do projeto</a> · <a class="doc" data-doc=".squad/context/regras.md">regras de negócio</a></p>`
+    : `<span class="vazio">Preencha "Objetivo do pipeline" em .squad/project.md</span>`;
+  const sel = $("#selRun"), antes = sel.value;
+  sel.innerHTML = (INFO.runs||[]).map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(r.status||"")}</option>`).join("") || `<option value="">nenhum run ainda</option>`;
+  if (INFO.runs?.length){ if (!RUN) RUN = INFO.runs[0].id; else if (AUTO && INFO.runs[0].id !== RUN){ trocarRun(INFO.runs[0].id); } }
+  else if (RUN === null) RUN = "";
+  if (antes && [...sel.options].some(o=>o.value===antes)) sel.value = antes; else if (RUN) sel.value = RUN;
+}
+$("#selRun").onchange = e => { AUTO = e.target.value === (INFO.runs?.[0]?.id); trocarRun(e.target.value); };
+function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; ESTADO=novoEstado(); REPLAY=null; FILTRO=null; for(const k in cartaoDe) desenharCartao(k); desenharFeed(); carregarRun(); }
+
+/* ---------- ao vivo e replay ---------- */
+async function puxar(){
+  if (RUN === null || REPLAY) return;
+  try{
+    const r = await (await fetch(`/api/eventos?run=${encodeURIComponent(RUN)}&pos=${POS}`)).json();
+    const primeiro = POS===0; POS = r.pos;
+    if (r.eventos.length){
+      for (const e of r.eventos){ EVENTOS.push(e); aplicar(e, !primeiro); }
+      desenharFiltros(); desenharFeed();
+    }
+    $("#vivo").className = "vivo on";
+  }catch(_){ $("#vivo").className = "vivo"; }
+}
+$("#btReplay").onclick = () => {
+  if (REPLAY){ pararReplay(); return; }
+  if (!EVENTOS.length){ toast("Esse run ainda não tem eventos para repetir."); return; }
+  ESTADO = novoEstado(); for (const k in cartaoDe) desenharCartao(k);
+  REPLAY = {i:0, vistos:[]}; $("#btReplay").textContent="■ Parar"; $("#btReplay").classList.add("ativo"); $("#vivo").className="vivo";
+  passoReplay();
+};
+function passoReplay(){
+  if (!REPLAY) return;
+  if (REPLAY.i >= EVENTOS.length){ setTimeout(pararReplay, 1500); return; }
+  const e = EVENTOS[REPLAY.i++]; REPLAY.vistos.push(e); aplicar(e, true); desenharFeed();
+  const prox = EVENTOS[REPLAY.i]; const vel = +$("#selVel").value;
+  const gap = prox ? Math.min(2200, Math.max(250, Date.parse(prox.ts)-Date.parse(e.ts))) : 0;
+  REPLAY.t = setTimeout(passoReplay, gap/vel);
+}
+function pararReplay(){ if (!REPLAY) return; clearTimeout(REPLAY.t); REPLAY=null; $("#btReplay").textContent="▶ Replay"; $("#btReplay").classList.remove("ativo");
+  ESTADO=novoEstado(); for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
+
+/* ---------- documentos ---------- */
+async function abrirDocs(caminho){
+  $("#gaveta").classList.add("aberta");
+  const grupos = await (await fetch("/api/docs")).json();
+  $("#arvore").innerHTML = grupos.map(g => `<h3>${esc(g.titulo)}</h3>` + g.itens.map(i => { const ag = i.caminho.startsWith("@agentes/") ? AG[i.nome] : null;
+    return `<a data-abrir="${esc(i.caminho)}" title="${esc(i.caminho)}">${ag ? `<span class="mini" style="display:inline-grid;width:18px;height:18px;margin-right:6px;background:${ag.cor};font-size:8px;border-radius:5px;color:#0b1020;place-items:center;font-weight:800">${ag.sig}</span>${esc(ag.nome)}` : esc(i.nome)}</a>`; }).join("")).join("");
+  $("#arvore").onclick = ev => { const a = ev.target.closest("[data-abrir]"); if (a) abrirDoc(a.dataset.abrir); };
+  if (caminho) abrirDoc(caminho); else if (DOC_ATUAL) abrirDoc(DOC_ATUAL);
+}
+function fecharDocs(){ $("#gaveta").classList.remove("aberta"); }
+async function abrirDoc(caminho, silencioso){
+  const r = await fetch(`/api/doc?caminho=${encodeURIComponent(caminho)}`); const j = await r.json();
+  DOC_ATUAL = caminho; $("#docCaminho").textContent = caminho.replace(/^@agentes\//, "agente: ");
+  for (const a of document.querySelectorAll("#arvore a")) a.classList.toggle("sel", a.dataset.abrir===caminho);
+  $("#leitor").innerHTML = j.erro ? `<p class="vazio">${esc(j.erro)}</p>` : markdown(j.texto);
+  if (silencioso) toast("Documento atualizado: " + caminho.split("/").pop());
+}
+$("#btDocs").onclick = () => abrirDocs();
+function toast(t){ const el=$("#toast"); el.textContent=t; el.style.display="block"; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display="none", 2600); }
+
+/* ---------- markdown simples ---------- */
+function inline(t){
+  return esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function blocoSquad(tipo, corpo){
+  const linhas = corpo.split("\n").map(l=>l.trim()).filter(Boolean);
+  if (tipo==="contrato") return `<div class="bloco-squad"><div class="rot">contrato (lido pelo squad.py)</div><table><tr><th>objeto</th><th>dono</th><th>consumo</th><th>colunas</th></tr>${
+    linhas.map(l => { const c={}; l.split("|").forEach(p=>{const i=p.indexOf(":"); if(i>0) c[p.slice(0,i).trim()]=p.slice(i+1).trim();}); return `<tr><td>${esc(c.objeto||l)}</td><td>${esc(c.dono||"")}</td><td>${esc(c.consumo||"")}</td><td>${esc(c.colunas||"")}${c.vazio_ok?` · vazio_ok: ${esc(c.vazio_ok)}`:""}</td></tr>`; }).join("")}</table></div>`;
+  return `<div class="bloco-squad"><div class="rot">resumo para o squad.py</div><div class="kv">${linhas.map(l => `<span>${esc(l)}</span>`).join("")}</div></div>`;
+}
+function markdown(src){
+  src = String(src||"").replace(/\r/g,"");
+  const blocos = []; src = src.replace(/<!--\s*squad:(resumo|contrato)([\s\S]*?)-->/g, (_,t,c) => { blocos.push(blocoSquad(t,c)); return `\u0000${blocos.length-1}\u0000`; });
+  let fm = ""; const m = src.match(/^---\n([\s\S]*?)\n---\n/); if (m){ fm = `<div class="frontmatter">${m[1].split("\n").map(inline).join("<br>")}</div>`; src = src.slice(m[0].length); }
+  const L = src.split("\n"); let html = "", i = 0;
+  while (i < L.length){
+    let l = L[i];
+    if (/^\u0000\d+\u0000$/.test(l.trim())){ html += blocos[+l.trim().slice(1,-1)]; i++; continue; }
+    if (/^```/.test(l)){ let c=[]; i++; while (i<L.length && !/^```/.test(L[i])) c.push(L[i++]); i++; html += `<pre><code>${esc(c.join("\n"))}</code></pre>`; continue; }
+    const h = l.match(/^(#{1,4})\s+(.*)/); if (h){ html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; i++; continue; }
+    if (/^\s*([-*_]){3,}\s*$/.test(l)){ html += "<hr>"; i++; continue; }
+    if (/^\s*\|/.test(l)){ const rows=[]; while (i<L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]);
+      const cel = r => r.trim().replace(/^\||\|$/g,"").split("|").map(x=>x.trim());
+      const sep = rows.length>1 && /^[\s|:-]+$/.test(rows[1]); const cab = sep ? cel(rows[0]) : null; const corpo = sep ? rows.slice(2) : rows;
+      html += "<table>" + (cab?`<tr>${cab.map(c=>`<th>${inline(c)}</th>`).join("")}</tr>`:"") + corpo.map(r=>`<tr>${cel(r).map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`).join("") + "</table>"; continue; }
+    if (/^\s*>/.test(l)){ const q=[]; while (i<L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/,"")); html += `<blockquote>${q.map(inline).join("<br>")}</blockquote>`; continue; }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)){ const ord=/^\s*\d+\./.test(l); const it=[]; while (i<L.length && /^\s*([-*]|\d+\.)\s+/.test(L[i])) it.push(L[i++].replace(/^\s*([-*]|\d+\.)\s+/,""));
+      html += `<${ord?"ol":"ul"}>${it.map(x=>`<li>${inline(x)}</li>`).join("")}</${ord?"ol":"ul"}>`; continue; }
+    if (!l.trim()){ i++; continue; }
+    const p=[]; while (i<L.length && L[i].trim() && !/^(#{1,4}\s|```|\s*\||\s*>|\s*([-*]|\d+\.)\s+)/.test(L[i]) && !/^\u0000/.test(L[i].trim())) p.push(L[i++]);
+    html += `<p>${p.map(inline).join("<br>")}</p>`;
+  }
+  return fm + html;
+}
+
+/* ---------- partida ---------- */
+(async function(){
+  ESTADO = novoEstado(); montarSala(); montarEtapas([]);
+  await carregarGeral(); await carregarRun(); await puxar();
+  setInterval(puxar, 1000);
+  setInterval(async () => { await carregarGeral(); await carregarRun(); }, 4000);
+  setInterval(() => { for (const k in cartaoDe) desenharCartao(k); }, 5000);
+})();
+</script>
+</body>
+</html>

@@ -11,7 +11,8 @@ orquestrador-dados/
 ├── versoes/
 │   ├── v1/                    data-squad original: 7 agentes (install.py + template/)
 │   ├── v2/                    13 agentes (o CHANGELOG dela chama de v3.2); medida no run v2-kit
-│   └── v4.1/                  versão atual: v4 + correções do run v4-kit (a v4 medida está no histórico do git)
+│   ├── v4.1/                  versão atual: v4 + correções do run v4-kit (a v4 medida está no histórico do git)
+│   └── v5.1/                  v5 (recomendações do relatório v1 x v4.1) + painel ao vivo; ainda sem run medido
 ├── cenario/                   tudo que é IGUAL para todas as versões
 │   ├── demo-pipeline/         projeto de partida (os 18 problemas plantados)
 │   ├── entradas/

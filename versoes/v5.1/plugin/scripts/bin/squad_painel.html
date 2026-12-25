@@ -92,7 +92,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--fraco
 .cartao.aguardando{opacity:1;border-color:var(--alerta);box-shadow:0 0 0 1px var(--alerta)}
 .cartao.aguardando .estado{color:var(--alerta);border-color:var(--alerta)}
 .cartao.lider{grid-column:span 2}
-.grupo.comando .cartoes{grid-template-columns:minmax(240px,1fr) minmax(300px,1.6fr) minmax(240px,1fr)}
+.grupo.comando .cartoes{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}
 .cartao .topo{flex-wrap:wrap}
 .grupo.comando .cartao.lider{grid-column:auto}
 .cartao.flash{animation:flash .9s ease}
@@ -265,6 +265,23 @@ const AG = {
   "revisor":{nome:"Revisor",papel:"portão final e veredito",cor:"#fb923c",sig:"RV",grupo:"auditar"},
   "documentador":{nome:"Documentador",papel:"docs do que mudou",cor:"#fde047",sig:"DC",grupo:"fechar"},
 };
+/* ícones de traço (24×24), desenhados aqui para não depender de internet */
+const ICONE = {
+  humano:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
+  lider:'<path d="M3 18 4.5 7l5 5L12 5l2.5 7 5-5L21 18z"/><path d="M5 21h14"/>',
+  scripts:'<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 10 3 2.5L7 15"/><path d="M12.5 15H17"/>',
+  "regras-negocio":'<path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M7 7 4 14a3 3 0 0 0 6 0z"/><path d="m17 7-3 7a3 3 0 0 0 6 0z"/>',
+  "perfilador-dados":'<path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V7"/><path d="M18 17v-8"/>',
+  "explorador-impacto":'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  "eng-dados":'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  "eng-infra":'<path d="M2 18h20"/><path d="M4 18v-2a8 8 0 0 1 16 0v2"/><path d="M10 9V5h4v4"/><path d="M2 18v2h20v-2"/>',
+  "eng-orquestracao":'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/>',
+  seguranca:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  "testador-adversarial":'<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0"/><path d="M12 11v9"/><path d="M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 19l4-2M20 19l-4-2"/>',
+  revisor:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
+  documentador:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+};
+const ico = (k, px) => ICONE[k] ? `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONE[k]}</svg>` : (AG[k]?.sig || "?");
 const GRUPOS = [["comando","Comando"],["entender","Entender"],["construir","Construir"],["auditar","Auditar"],["fechar","Fechar"]];
 const ETAPAS = [["inicio","Início"],["entender","Entender"],["plano","Plano"],["build","Build"],["auditoria","Auditorias"],["revisao","Revisão"],["fim","Encerramento"]];
 const TIPO = {fala:["💭","diz"],raciocinio:["🧠","pensa"],ferramenta:["•",""],delegacao:["➡️","chama"],inicio_agente:["▶","entrou"],
@@ -289,7 +306,7 @@ function montarSala(){
       if (a.grupo!==gid) continue;
       const c = document.createElement("div");
       c.className = "cartao" + (k==="lider" ? " lider" : ""); c.dataset.ag = k; c.style.setProperty("--cor", a.cor);
-      c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}">${a.sig}</div>
+      c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}" title="${a.nome}">${ico(k,20)}</div>
         <div><div class="nome">${a.nome}<span class="modelo" style="display:none"></span></div><div class="papel">${a.papel}</div></div>
         <span class="estado">ocioso</span></div>
         <div class="missao" style="display:none"></div><div class="agora"></div><div class="fala" style="display:none"></div>
@@ -392,7 +409,7 @@ function desenharResumo(){
   $("#impCA").innerHTML = li((r.ca||[]).map(linkar), "aparecem quando o brief ficar pronto");
   // 4. trabalhando agora
   const ativos = Object.keys(AG).filter(k => k!=="humano" && ESTADO[k] && ESTADO[k].status==="trabalhando");
-  $("#impAgora").innerHTML = ativos.length ? ativos.map(k => `<div class="agora-lin"><span class="mini" style="background:${AG[k].cor}">${AG[k].sig}</span><b>${esc(AG[k].nome)}</b></div>`).join("")
+  $("#impAgora").innerHTML = ativos.length ? ativos.map(k => `<div class="agora-lin"><span class="mini" style="background:${AG[k].cor}">${ico(k,13)}</span><b>${esc(AG[k].nome)}</b></div>`).join("")
     : `<span class="vazio">ninguém no momento</span>`;
 }
 function cabo(de, para){
@@ -416,7 +433,7 @@ function itemHTML(e){
   let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
             e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` : linkar(e.texto||"");
   return `<div class="item ${e.ev}" data-ag="${ag}">
-    <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}">${a.sig}</span>
+    <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}" title="${esc(a.nome)}">${ico(ag,14)}</span>
     <div class="corpo"><span class="quem" style="color:${a.cor}">${esc(a.nome)}</span>${verbo?`<span class="tipo">${ic} ${verbo}</span>`:""}<span class="txt">${txt}</span>
     ${e.prompt?`<div class="prompt">${esc(e.prompt)}</div>`:""}</div></div>`;
 }
@@ -515,7 +532,7 @@ async function abrirDocs(caminho){
   $("#gaveta").classList.add("aberta");
   const grupos = await (await fetch("/api/docs")).json();
   $("#arvore").innerHTML = grupos.map(g => `<h3>${esc(g.titulo)}</h3>` + g.itens.map(i => { const ag = i.caminho.startsWith("@agentes/") ? AG[i.nome] : null;
-    return `<a data-abrir="${esc(i.caminho)}" title="${esc(i.caminho)}">${ag ? `<span class="mini" style="display:inline-grid;width:18px;height:18px;margin-right:6px;background:${ag.cor};font-size:8px;border-radius:5px;color:#0b1020;place-items:center;font-weight:800">${ag.sig}</span>${esc(ag.nome)}` : esc(i.nome)}</a>`; }).join("")).join("");
+    return `<a data-abrir="${esc(i.caminho)}" title="${esc(i.caminho)}">${ag ? `<span class="mini" style="display:inline-grid;width:18px;height:18px;margin-right:6px;background:${ag.cor};font-size:8px;border-radius:5px;color:#0b1020;place-items:center;font-weight:800">${ico(i.nome,12)}</span>${esc(ag.nome)}` : esc(i.nome)}</a>`; }).join("")).join("");
   $("#arvore").onclick = ev => { const a = ev.target.closest("[data-abrir]"); if (a) abrirDoc(a.dataset.abrir); };
   if (caminho) abrirDoc(caminho); else if (DOC_ATUAL) abrirDoc(DOC_ATUAL);
 }

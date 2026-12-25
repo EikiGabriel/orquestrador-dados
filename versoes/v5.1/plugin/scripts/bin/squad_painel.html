@@ -151,6 +151,37 @@ a.doc:hover{text-decoration:underline}
 .bloco-squad .kv{display:flex;flex-wrap:wrap;gap:6px}
 .bloco-squad .kv span{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--painel2);border:1px solid var(--borda)}
 .frontmatter{font-size:12px;color:var(--fraco);border:1px dashed var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:12px}
+/* modo resumo: só o que importa */
+.so-resumo{display:none}
+body.resumo .so-resumo{display:block}
+body.resumo .so-completo{display:none}
+body.resumo .cartao.ocioso,body.resumo .cartao.chamado{display:none}
+body.resumo .grupo:not(:has(.cartao.trabalhando,.cartao.aguardando,.cartao.concluido)){display:none}
+body.resumo .cartao{min-height:0;opacity:1}
+body.resumo .cartao.concluido{opacity:.55}
+body.resumo .cartao .papel,body.resumo .cartao .missao,body.resumo .cartao .rodape,body.resumo .cartao .modelo{display:none!important}
+body.resumo .cartao .fala{-webkit-line-clamp:2}
+body.resumo #filtros{display:none}
+body.resumo .cartao.concluido .agora,body.resumo .cartao.concluido .fala{display:none!important}
+body.resumo .cartao.concluido{padding:6px 10px}
+body.resumo .cartao.concluido .avatar{width:26px;height:26px;font-size:10px}
+body.resumo .grupo .cartoes{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.importa{border-radius:var(--raio);padding:10px 12px;margin-bottom:12px;border:1px solid var(--borda);background:var(--painel)}
+.importa h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--fraco)}
+.importa.voce{border-color:rgba(210,153,34,.7);background:rgba(210,153,34,.10)}
+.importa.voce h3{color:#f0c060}
+.importa.alerta{border-color:rgba(248,81,73,.6);background:rgba(248,81,73,.08)}
+.importa.alerta h3{color:#ff8a80}
+.importa.tudo-ok{border-color:rgba(63,185,80,.5)}
+.importa.tudo-ok h3{color:var(--ok)}
+.importa ul{margin:0;padding-left:16px}
+.importa li{margin:4px 0;font-size:13px}
+.agora-lin{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.agora-lin .mini{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:9px;font-weight:800;color:#0b1020}
+body.resumo #chModo{display:none}
+header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
+body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -167,11 +198,20 @@ a.doc:hover{text-decoration:underline}
     <span class="vivo" id="vivo"><i></i><span>ao vivo</span></span>
     <button class="btn" id="btReplay" title="Repetir o run do começo">▶ Replay</button>
     <select id="selVel" title="Velocidade do replay"><option value="1">1×</option><option value="4" selected>4×</option><option value="15">15×</option></select>
+    <button class="btn" id="btModo" title="Alternar entre só o essencial e tudo">Ver tudo</button>
     <button class="btn" id="btDocs">📄 Documentos</button>
   </header>
   <div class="etapas" id="etapas"></div>
   <main>
-    <div class="coluna" id="colMissao">
+    <div class="coluna">
+     <div class="so-resumo" id="colResumo">
+      <h2>O que importa</h2>
+      <div id="impVoce"></div>
+      <div id="impAlertas"></div>
+      <div class="importa"><h3>Critérios de aceite</h3><ul id="impCA"></ul></div>
+      <div class="importa"><h3>Trabalhando agora</h3><div id="impAgora"></div></div>
+     </div>
+     <div class="so-completo" id="colMissao">
       <h2>Objetivo do projeto</h2>
       <div class="caixa" id="cxObjetivo"><span class="vazio">carregando…</span></div>
       <h2>Tarefa deste run</h2>
@@ -184,6 +224,7 @@ a.doc:hover{text-decoration:underline}
       <div class="caixa"><ul class="lista" id="lsTk"></ul></div>
       <h2>Relatórios do run</h2>
       <div class="caixa"><ul class="lista" id="lsRel"></ul></div>
+     </div>
     </div>
     <div class="coluna sala" id="sala">
       <svg class="cabos" id="cabos"></svg>
@@ -293,6 +334,8 @@ function aplicar(e, animar){
     s.agora="⛔ "+e.texto;
   }
   desenharCartao(ag); if (animar) pulsar(ag, true);
+  if (e.ev==="bloqueio") BLOQUEIOS.push(e);
+  desenharResumo();
 }
 function pulsar(ag, animar){ const c=cartaoDe[ag]; if(!c||!animar) return; c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
 
@@ -314,6 +357,44 @@ function desenharCartao(ag){
   const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)}` : "";
 }
 let CUSTO = {};
+/* ---------- modo resumo ---------- */
+let RESUMO = localStorage.getItem("painelModo") !== "completo", ULTIMO_RUN = null, BLOQUEIOS = [];
+const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio"]);
+function aplicarModo(){ document.body.classList.toggle("resumo", RESUMO); $("#btModo").textContent = RESUMO ? "Ver tudo" : "Só o essencial"; }
+$("#btModo").onclick = () => { RESUMO = !RESUMO; localStorage.setItem("painelModo", RESUMO ? "resumo" : "completo"); aplicarModo(); desenharFeed(); };
+function contagem(achados){ const o={}; for (const m of String(achados||"").matchAll(/([CAMB])=(\d+)/g)) o[m[1]]=+m[2]; return o; }
+function desenharResumo(){
+  if (!RESUMO) return;
+  const r = ULTIMO_RUN || {}; const L = ESTADO.lider || {};
+  // 1. precisa de você
+  $("#impVoce").innerHTML = L.status==="aguardando"
+    ? `<div class="importa voce"><h3>⏸ Precisa de você</h3><div>${linkar(L.fala||"O líder está esperando a sua resposta.")}</div></div>` : "";
+  // 2. alertas
+  const al = [];
+  for (const b of BLOQUEIOS.slice(-3)) al.push(`⛔ <b>${esc(AG[chave(b.agente)]?.nome||b.agente)}</b> foi bloqueado: ${esc(b.texto)}`);
+  const pref = x => parseInt(x.arquivo, 10) || 0;
+  const atual = Math.max(0, ...(r.relatorios||[]).map(pref));
+  for (const x of (r.relatorios||[]).filter(x => pref(x) === atual)){
+    const c = contagem(x.achados), st = String(x.status||"").toUpperCase(), nome = esc(x.arquivo.replace(/\.md$/,""));
+    const link = `<a class="doc" data-doc=".squad/runs/${esc(RUN)}/${esc(x.arquivo)}">${nome}</a>`;
+    if (/BLOQUEADO|FALHOU|ERRO|REPROVADO/.test(st)) al.push(`❌ ${link}: ${esc(x.status)}`);
+    else if (c.C||c.A) al.push(`⚠️ ${link}: ${c.C?`<span class="sev CRITICA">${c.C} crítico</span> `:""}${c.A?`<span class="sev ALTA">${c.A} alto</span>`:""}`);
+  }
+  for (const t of (r.tickets||[]).filter(t => /ALTA|CRITICA/.test(t.sev))) al.push(`<span class="sev ${esc(t.sev)}">${esc(t.sev)}</span> <b>${esc(t.id)}</b> → ${esc(t.dono)}`);
+  if (r.veredito && !/^APROVADO$/.test(r.veredito)) al.push(`🧾 Veredito do revisor: <b>${esc(r.veredito)}</b>`);
+  if (r.riscos && r.riscos !== "nenhum") for (const rk of r.riscos.split(";").map(x=>x.trim()).filter(Boolean)){
+    const [id, dono, prazo, ...txt] = rk.split(">");
+    al.push(txt.length ? `🤝 Risco aceito <b>${esc(id)}</b>: ${esc(txt.join(">"))} <span class="vazio" style="font-style:normal">(dono: ${esc(dono)}, prazo ${esc(prazo)})</span>` : `🤝 Risco aceito: ${esc(rk)}`); }
+  $("#impAlertas").innerHTML = al.length
+    ? `<div class="importa alerta"><h3>Alertas (${al.length})</h3><ul>${al.map(x=>`<li>${x}</li>`).join("")}</ul></div>`
+    : `<div class="importa tudo-ok"><h3>✓ Nenhum alerta</h3><div class="vazio">Nada falhou nem foi marcado como crítico até agora.</div></div>`;
+  // 3. critérios de aceite
+  $("#impCA").innerHTML = li((r.ca||[]).map(linkar), "aparecem quando o brief ficar pronto");
+  // 4. trabalhando agora
+  const ativos = Object.keys(AG).filter(k => k!=="humano" && ESTADO[k] && ESTADO[k].status==="trabalhando");
+  $("#impAgora").innerHTML = ativos.length ? ativos.map(k => `<div class="agora-lin"><span class="mini" style="background:${AG[k].cor}">${AG[k].sig}</span><b>${esc(AG[k].nome)}</b></div>`).join("")
+    : `<span class="vazio">ninguém no momento</span>`;
+}
 function cabo(de, para){
   const svg=$("#cabos"), sala=$("#sala"), a=cartaoDe[de], b=cartaoDe[para]; if(!a||!b) return;
   const r0=sala.getBoundingClientRect(), ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
@@ -341,7 +422,8 @@ function itemHTML(e){
 }
 let FEED_N = 0;
 function desenharFeed(){
-  const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO));
+  const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO))
+    .filter(e => !RESUMO || IMPORTANTES.has(e.ev));
   const feed = $("#feed"); feed.innerHTML = lista.slice(-400).reverse().map(itemHTML).join("") ||
     `<p class="vazio">Nenhuma atividade ainda. Rode <code>/squad &lt;tarefa&gt;</code> no Claude Code: o que cada agente faz aparece aqui.</p>`;
   FEED_N = lista.length;
@@ -377,8 +459,9 @@ async function carregarRun(){
   $("#chIter").innerHTML = `iteração <b>${esc(e.iter||"–")}</b>`;
   CUSTO = {}; if (r.custo){ for (const a of r.custo.por_agente||[]) if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo;
     const orc = INFO.projeto?.orcamento; const tem = (r.custo.por_agente||[]).length;
-    $("#chCusto").innerHTML = tem ? `custo <b>US$ ${r.custo.total.toFixed(2)}</b>${orc?` de ${esc(orc)}`:""}` : `custo <b>–</b>${orc?` · orçamento ${esc(orc)}`:""}`; }
+    $("#chCusto").innerHTML = tem ? `custo <b>US$ ${r.custo.total.toFixed(2)}</b>${orc?` de ${esc(orc)}`:""}` : (orc ? `orçamento <b>US$ ${esc(orc)}</b>` : `custo <b>–</b>`); }
   const v = $("#chVeredito"); if (r.veredito){ v.style.display=""; v.innerHTML=`veredito <b>${esc(r.veredito)}</b>`; } else v.style.display="none";
+  ULTIMO_RUN = r; desenharResumo();
   for (const x of r.relatorios){ const cam=`.squad/runs/${RUN}/${x.arquivo}`; if (DOC_ATUAL===cam && DOC_MTIME[cam] && DOC_MTIME[cam]!==x.mtime) abrirDoc(cam, true); DOC_MTIME[cam]=x.mtime; }
 }
 async function carregarGeral(){
@@ -394,7 +477,7 @@ async function carregarGeral(){
   if (antes && [...sel.options].some(o=>o.value===antes)) sel.value = antes; else if (RUN) sel.value = RUN;
 }
 $("#selRun").onchange = e => { AUTO = e.target.value === (INFO.runs?.[0]?.id); trocarRun(e.target.value); };
-function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; ESTADO=novoEstado(); REPLAY=null; FILTRO=null; for(const k in cartaoDe) desenharCartao(k); desenharFeed(); carregarRun(); }
+function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; BLOQUEIOS=[]; ESTADO=novoEstado(); REPLAY=null; FILTRO=null; for(const k in cartaoDe) desenharCartao(k); desenharFeed(); carregarRun(); }
 
 /* ---------- ao vivo e replay ---------- */
 async function puxar(){
@@ -412,7 +495,7 @@ async function puxar(){
 $("#btReplay").onclick = () => {
   if (REPLAY){ pararReplay(); return; }
   if (!EVENTOS.length){ toast("Esse run ainda não tem eventos para repetir."); return; }
-  ESTADO = novoEstado(); for (const k in cartaoDe) desenharCartao(k);
+  ESTADO = novoEstado(); BLOQUEIOS=[]; for (const k in cartaoDe) desenharCartao(k);
   REPLAY = {i:0, vistos:[]}; $("#btReplay").textContent="■ Parar"; $("#btReplay").classList.add("ativo"); $("#vivo").className="vivo";
   passoReplay();
 };
@@ -425,7 +508,7 @@ function passoReplay(){
   REPLAY.t = setTimeout(passoReplay, gap/vel);
 }
 function pararReplay(){ if (!REPLAY) return; clearTimeout(REPLAY.t); REPLAY=null; $("#btReplay").textContent="▶ Replay"; $("#btReplay").classList.remove("ativo");
-  ESTADO=novoEstado(); for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
+  ESTADO=novoEstado(); BLOQUEIOS=[]; for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
 
 /* ---------- documentos ---------- */
 async function abrirDocs(caminho){
@@ -485,7 +568,7 @@ function markdown(src){
 
 /* ---------- partida ---------- */
 (async function(){
-  ESTADO = novoEstado(); montarSala(); montarEtapas([]);
+  ESTADO = novoEstado(); montarSala(); montarEtapas([]); aplicarModo();
   await carregarGeral(); await carregarRun(); await puxar();
   setInterval(puxar, 1000);
   setInterval(async () => { await carregarGeral(); await carregarRun(); }, 4000);

@@ -1,0 +1,7 @@
+seller_id,razao_social,documento,tipo_pessoa,plano,ativo,valido_desde,banco,agencia,conta
+S01,Loja Aurora Ltda,52.601.815/0001-20,PJ,BASICO,true,2026-01-01,341,1234,56789-0
+S02,Casa Verde Comercio Ltda,90.830.166/0001-28,PJ,BASICO,true,2026-01-01,237,4321,11223-4
+S02,Casa Verde Comercio Ltda,90.830.166/0001-28,PJ,PRO,true,2026-11-15,237,4321,11223-4
+S03,Joana Prado Artesanato MEI,083.863.794-99,PF,PRO,true,2026-03-01,260,0001,99887-1
+S04,Bazar Leste Ltda,13.186.091/0001-43,PJ,BASICO,true,2026-02-01,104,0456,33445-6
+S04,Bazar Leste Ltda,13.186.091/0001-43,PJ,BASICO,false,2026-11-25,104,0456,33445-6

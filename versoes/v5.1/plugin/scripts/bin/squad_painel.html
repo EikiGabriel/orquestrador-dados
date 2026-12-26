@@ -179,6 +179,8 @@ body.resumo .grupo .cartoes{grid-template-columns:repeat(auto-fill,minmax(220px,
 .agora-lin{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
 .agora-lin .mini{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:9px;font-weight:800;color:#0b1020}
 body.resumo #chModo{display:none}
+.barra{height:6px;border-radius:999px;background:var(--painel2);margin-top:6px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:999px}
 header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
 body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
@@ -208,6 +210,7 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
       <h2>O que importa</h2>
       <div id="impVoce"></div>
       <div id="impAlertas"></div>
+      <div id="impGasto"></div>
       <div class="importa"><h3>Critérios de aceite</h3><ul id="impCA"></ul></div>
       <div class="importa"><h3>Trabalhando agora</h3><div id="impAgora"></div></div>
      </div>
@@ -371,9 +374,12 @@ function desenharCartao(ag){
   const md = c.querySelector(".modelo"); const modelo = s.modelo || INFO.agentes?.[ag]?.modelo; md.style.display = modelo ? "" : "none"; md.textContent = modelo||"";
   c.querySelector(".acoes").textContent = s.acoes ? `${s.acoes} ${s.acoes===1?"ação":"ações"}` : "";
   c.querySelector(".tempo").textContent = s.ultima ? rel(s.ultima) : "";
-  const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)}` : "";
+  const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)} · ${fmtTok(TOK[ag]||0)} tokens` : "";
 }
-let CUSTO = {};
+let CUSTO = {}, TOK = {};
+const tokensDe = a => (a.tokens_in||0)+(a.tokens_out||0)+(a.cache_read||0)+(a.cache_write||0)+(a.cache_write_1h||0);
+const fmtTok = n => n>=1e6 ? (n/1e6).toFixed(1).replace(".",",")+" mi" : n>=1e3 ? Math.round(n/1e3)+" mil" : String(n|0);
+const brl = n => n.toFixed(2).replace(".",",");
 /* ---------- modo resumo ---------- */
 let RESUMO = localStorage.getItem("painelModo") !== "completo", ULTIMO_RUN = null, BLOQUEIOS = [];
 const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio"]);
@@ -399,12 +405,26 @@ function desenharResumo(){
   }
   for (const t of (r.tickets||[]).filter(t => /ALTA|CRITICA/.test(t.sev))) al.push(`<span class="sev ${esc(t.sev)}">${esc(t.sev)}</span> <b>${esc(t.id)}</b> → ${esc(t.dono)}`);
   if (r.veredito && !/^APROVADO$/.test(r.veredito)) al.push(`🧾 Veredito do revisor: <b>${esc(r.veredito)}</b>`);
+  const cu = r.custo || {}, orc = parseFloat(String(INFO.projeto?.orcamento||"").replace(",", ".")) || 0, pa = cu.por_agente || [];
+  if (orc && cu.total >= 0.8*orc) al.push(`💸 Gasto em <b>${Math.round(100*cu.total/orc)}%</b> do orçamento (US$ ${brl(cu.total)} de US$ ${brl(orc)})`);
   if (r.riscos && r.riscos !== "nenhum") for (const rk of r.riscos.split(";").map(x=>x.trim()).filter(Boolean)){
     const [id, dono, prazo, ...txt] = rk.split(">");
     al.push(txt.length ? `🤝 Risco aceito <b>${esc(id)}</b>: ${esc(txt.join(">"))} <span class="vazio" style="font-style:normal">(dono: ${esc(dono)}, prazo ${esc(prazo)})</span>` : `🤝 Risco aceito: ${esc(rk)}`); }
   $("#impAlertas").innerHTML = al.length
     ? `<div class="importa alerta"><h3>Alertas (${al.length})</h3><ul>${al.map(x=>`<li>${x}</li>`).join("")}</ul></div>`
     : `<div class="importa tudo-ok"><h3>✓ Nenhum alerta</h3><div class="vazio">Nada falhou nem foi marcado como crítico até agora.</div></div>`;
+  // gasto e tokens
+  if (pa.length){
+    const tot = pa.reduce((s,a)=>s+tokensDe(a),0), out = pa.reduce((s,a)=>s+(a.tokens_out||0),0), cache = pa.reduce((s,a)=>s+(a.cache_read||0),0);
+    const pct = orc ? Math.min(100, 100*cu.total/orc) : 0, cor = pct>=100 ? "var(--erro, #f85149)" : pct>=80 ? "#d29922" : "var(--ok)";
+    const top = Object.entries(CUSTO).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    $("#impGasto").innerHTML = `<div class="importa"><h3>Gasto deste run</h3>
+      <div style="font-size:20px;font-weight:700">US$ ${brl(cu.total)}${orc?` <span class="vazio" style="font-size:13px;font-style:normal;font-weight:400">de US$ ${brl(orc)}</span>`:""}</div>
+      ${orc?`<div class="barra"><i style="width:${pct}%;background:${cor}"></i></div>`:""}
+      <div style="margin-top:6px"><b>${fmtTok(tot)}</b> tokens <span class="vazio" style="font-style:normal">(${fmtTok(cache)} relidos do cache · ${fmtTok(out)} escritos pelos agentes)</span></div>
+      ${top.length?`<div style="margin-top:6px">${top.map(([k,v]) => `<div class="agora-lin"><span class="mini" style="background:${AG[k]?.cor||"#888"}">${ico(k,13)}</span>${esc(AG[k]?.nome||k)}<span class="espaco"></span><b>US$ ${brl(v)}</b></div>`).join("")}</div>`:""}
+      <div class="vazio" style="margin-top:6px;font-size:11.5px">Conta os agentes que já terminaram. A conversa do líder não entra.</div></div>`;
+  } else $("#impGasto").innerHTML = "";
   // 3. critérios de aceite
   $("#impCA").innerHTML = li((r.ca||[]).map(linkar), "aparecem quando o brief ficar pronto");
   // 4. trabalhando agora
@@ -474,9 +494,10 @@ async function carregarRun(){
   const e = r.estado || {};
   $("#chModo").innerHTML = `modo <b>${esc(e.modo||"–")}</b>`;
   $("#chIter").innerHTML = `iteração <b>${esc(e.iter||"–")}</b>`;
-  CUSTO = {}; if (r.custo){ for (const a of r.custo.por_agente||[]) if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo;
+  CUSTO = {}; TOK = {}; if (r.custo){ for (const a of r.custo.por_agente||[]){ if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo; TOK[a.agente]=(TOK[a.agente]||0)+tokensDe(a); }
     const orc = INFO.projeto?.orcamento; const tem = (r.custo.por_agente||[]).length;
-    $("#chCusto").innerHTML = tem ? `custo <b>US$ ${r.custo.total.toFixed(2)}</b>${orc?` de ${esc(orc)}`:""}` : (orc ? `orçamento <b>US$ ${esc(orc)}</b>` : `custo <b>–</b>`); }
+    const tot = (r.custo.por_agente||[]).reduce((s,a)=>s+tokensDe(a),0);
+    $("#chCusto").innerHTML = tem ? `gasto <b>US$ ${brl(r.custo.total)}</b>${orc?` de US$ ${esc(orc)}`:""} · <b>${fmtTok(tot)}</b> tokens` : (orc ? `gasto <b>US$ 0</b> de US$ ${esc(orc)}` : `gasto <b>–</b>`); }
   const v = $("#chVeredito"); if (r.veredito){ v.style.display=""; v.innerHTML=`veredito <b>${esc(r.veredito)}</b>`; } else v.style.display="none";
   ULTIMO_RUN = r; desenharResumo();
   for (const x of r.relatorios){ const cam=`.squad/runs/${RUN}/${x.arquivo}`; if (DOC_ATUAL===cam && DOC_MTIME[cam] && DOC_MTIME[cam]!==x.mtime) abrirDoc(cam, true); DOC_MTIME[cam]=x.mtime; }

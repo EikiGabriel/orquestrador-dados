@@ -16,8 +16,12 @@ import glob
 import json
 import os
 import re
+import secrets
 import sys
 import threading
+import time
+import uuid
+from datetime import datetime, timezone
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -297,6 +301,51 @@ def agentes_info():
     return out
 
 
+# ---------------------------------------------------------------- mensagens ----
+TOKEN = secrets.token_urlsafe(24)
+MAX_MSG = 4000
+
+
+def agora_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def anexar(rel, obj):
+    p = os.path.join(ROOT, ".squad", "painel", rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(obj, ensure_ascii=False) + "\n")
+
+
+def nova_mensagem(para, texto):
+    """Grava a mensagem do chat; o hook squad_mensagens.py entrega ao agente."""
+    para = para if para in AGENTES_VALIDOS else "lider"
+    m = {"id": uuid.uuid4().hex[:12], "ts": agora_iso(), "para": para, "texto": texto}
+    anexar("mensagens.jsonl", m)
+    run = (runs() or [{}])[0].get("id")
+    anexar("atividade.jsonl", {"ts": m["ts"], "run": run, "agente": "humano", "ev": "humano", "via": "painel",
+                               "para": para, "msg_id": m["id"], "texto": texto})
+    if DEMO["ativo"]:
+        threading.Thread(target=entrega_demo, args=(m, run), daemon=True).start()
+    return m
+
+
+def entrega_demo(m, run):
+    """No demo não há Claude: simula a entrega e uma resposta curta do líder."""
+    time.sleep(2)
+    os.makedirs(os.path.join(ROOT, ".squad", "painel", "entregues"), exist_ok=True)
+    open(os.path.join(ROOT, ".squad", "painel", "entregues", m["id"]), "w").close()
+    anexar("atividade.jsonl", {"ts": agora_iso(), "run": run, "agente": m["para"], "ev": "entregue", "msg_id": m["id"],
+                               "texto": "recebeu a mensagem do painel"})
+    time.sleep(1.5)
+    anexar("atividade.jsonl", {"ts": agora_iso(), "run": run, "agente": m["para"], "ev": "fala",
+                               "texto": f"(demo) Recebi pelo painel: \u201c{m['texto'][:140]}\u201d. Num run de verdade, eu leria e seguiria a partir daqui."})
+
+
+AGENTES_VALIDOS = {"lider", "regras-negocio", "perfilador-dados", "explorador-impacto", "eng-dados", "eng-infra",
+                   "eng-orquestracao", "seguranca", "testador-adversarial", "revisor", "documentador"}
+
+
 # ------------------------------------------------------------------ servidor ----
 class Painel(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -318,7 +367,8 @@ class Painel(BaseHTTPRequestHandler):
             if u.path == "/favicon.ico":
                 return self.enviar(b"", "image/x-icon", 204)
             if u.path in ("/", "/index.html"):
-                return self.enviar(ler(os.path.join(AQUI, "squad_painel.html")), "text/html; charset=utf-8")
+                return self.enviar(ler(os.path.join(AQUI, "squad_painel.html")).replace("__SQUAD_TOKEN__", TOKEN),
+                                   "text/html; charset=utf-8")
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
                                                "raiz": os.path.basename(ROOT), "demo": DEMO["ativo"]}, ensure_ascii=False))
@@ -336,6 +386,24 @@ class Painel(BaseHTTPRequestHandler):
         except BrokenPipeError:
             return
         self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
+
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost") or self.headers.get("X-Squad-Token") != TOKEN:
+            return self.enviar(json.dumps({"erro": "não autorizado"}), codigo=403)
+        if u.path != "/api/mensagem":
+            return self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 64_000)
+            corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            texto = str(corpo.get("texto") or "").strip()[:MAX_MSG]
+        except (ValueError, UnicodeDecodeError):
+            return self.enviar(json.dumps({"erro": "corpo inválido"}), codigo=400)
+        if not texto:
+            return self.enviar(json.dumps({"erro": "mensagem vazia"}), codigo=400)
+        return self.enviar(json.dumps(nova_mensagem(str(corpo.get("para") or "lider"), texto), ensure_ascii=False))
 
 
 DEMO = {"ativo": False}

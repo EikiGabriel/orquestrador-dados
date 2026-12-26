@@ -191,6 +191,15 @@ body.resumo #chModo{display:none}
 header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
 body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{line-height:1.2} body.resumo .cartao .estado{font-size:10.5px;padding:1px 7px}
 .marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.chat{position:sticky;bottom:-14px;margin:10px -14px -14px;padding:10px 14px 14px;background:var(--painel);border-top:1px solid var(--borda)}
+.chat-cab{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fraco);margin-bottom:6px}
+.chat select{padding:3px 6px;font-size:12.5px}
+.chat textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:44px;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
+.chat textarea:focus{outline:none;border-color:var(--acento)}
+.chat-rod{display:flex;align-items:center;gap:8px;margin-top:6px}
+.chat-rod .vazio{flex:1;font-size:11.5px}
+.entrega{display:inline-block;margin-left:6px;font-size:11px;color:var(--fraco)}
+.entrega.ok{color:var(--ok)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -244,6 +253,11 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
       <h2>Linha do tempo</h2>
       <div class="filtros" id="filtros"></div>
       <div class="feed" id="feed"></div>
+      <form class="chat" id="chat" autocomplete="off">
+        <div class="chat-cab">Falar com <select id="chatPara"></select></div>
+        <textarea id="chatTxt" rows="2" maxlength="4000" placeholder="Escreva uma ordem ou pergunta para o squad… (Ctrl+Enter envia)"></textarea>
+        <div class="chat-rod"><span class="vazio" id="chatDica"></span><button class="btn ativo" type="submit">Enviar</button></div>
+      </form>
     </div>
   </main>
 </div>
@@ -338,6 +352,7 @@ function montarEtapas(feitas){
 /* ---------- eventos -> estado dos agentes ---------- */
 function chave(ag){ return AG[ag] ? ag : (ag||"").split(":").pop(); }
 function aplicar(e, animar){
+  if (e.ev==="entregue"){ ENTREGUE[e.msg_id]=e; return; }
   const ag = chave(e.agente); const s = ESTADO[ag]; if (!s) return;
   s.ultima = e.ts;
   if (e.ev==="ferramenta"){
@@ -383,7 +398,35 @@ function desenharCartao(ag){
   c.querySelector(".tempo").textContent = s.ultima ? rel(s.ultima) : "";
   const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)} · ${fmtTok(TOK[ag]||0)} tokens` : "";
 }
-let CUSTO = {}, TOK = {};
+let CUSTO = {}, TOK = {}, ENTREGUE = {};
+/* ---------- chat com o squad ---------- */
+const TOKEN = "__SQUAD_TOKEN__";
+function montarChat(){
+  $("#chatPara").innerHTML = Object.entries(AG).filter(([k]) => !["humano","scripts"].includes(k))
+    .map(([k,a]) => `<option value="${k}">${esc(a.nome)}</option>`).join("");
+}
+function dicaChat(){
+  const para = $("#chatPara").value, L = ESTADO.lider || {}, s = ESTADO[para] || {};
+  let t;
+  if (INFO.demo) t = "Demo: a entrega e a resposta são simuladas.";
+  else if (para !== "lider" && s.status !== "trabalhando") t = "Esse agente não está rodando: a mensagem vai ao líder, que repassa.";
+  else if (L.status === "trabalhando" || s.status === "trabalhando") t = "Entra na próxima ação do agente, sem interromper o que ele faz.";
+  else t = "O líder está parado: a mensagem entra quando ele voltar a trabalhar ou quando você escrever no terminal.";
+  $("#chatDica").textContent = t;
+}
+async function enviarChat(ev){
+  ev?.preventDefault();
+  const txt = $("#chatTxt").value.trim(); if (!txt) return;
+  try{
+    const r = await fetch("/api/mensagem", {method:"POST", headers:{"Content-Type":"application/json","X-Squad-Token":TOKEN},
+      body: JSON.stringify({para: $("#chatPara").value, texto: txt})});
+    if (!r.ok) throw new Error((await r.json()).erro || r.status);
+    $("#chatTxt").value = ""; toast("Mensagem enviada ao squad"); puxar();
+  }catch(e){ toast("Não consegui enviar: " + e.message); }
+}
+$("#chat").onsubmit = enviarChat;
+$("#chatTxt").addEventListener("keydown", e => { if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) enviarChat(e); });
+$("#chatPara").onchange = dicaChat;
 const tokensDe = a => (a.tokens_in||0)+(a.tokens_out||0)+(a.cache_read||0)+(a.cache_write||0)+(a.cache_write_1h||0);
 const fmtTok = n => n>=1e6 ? (n/1e6).toFixed(1).replace(".",",")+" mi" : n>=1e3 ? Math.round(n/1e3)+" mil" : String(n|0);
 const brl = n => n.toFixed(2).replace(".",",");
@@ -458,7 +501,8 @@ function itemHTML(e){
   const ag = chave(e.agente), a = AG[ag] || {nome:ag,cor:"#888",sig:"?"};
   const [ic, verbo] = TIPO[e.ev] || ["•",""];
   let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
-            e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` : linkar(e.texto||"");
+            e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` :
+            e.via==="painel" ? `<span class="chip">pelo painel → ${esc(AG[e.para]?.nome||e.para)}</span> ${linkar(e.texto||"")} ${ENTREGUE[e.msg_id] ? `<span class="entrega ok">✓ entregue ${hora(ENTREGUE[e.msg_id].ts)}</span>` : `<span class="entrega">⏳ na fila</span>`}` : linkar(e.texto||"");
   return `<div class="item ${e.ev}" data-ag="${ag}">
     <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}" title="${esc(a.nome)}">${ico(ag,14)}</span>
     <div class="corpo"><span class="quem" style="color:${a.cor}">${esc(a.nome)}</span>${verbo?`<span class="tipo">${ic} ${verbo}</span>`:""}<span class="txt">${txt}</span>
@@ -467,7 +511,7 @@ function itemHTML(e){
 let FEED_N = 0;
 function desenharFeed(){
   const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO))
-    .filter(e => !RESUMO || IMPORTANTES.has(e.ev));
+    .filter(e => e.ev !== "entregue").filter(e => !RESUMO || IMPORTANTES.has(e.ev) || (e.ev==="fala" && chave(e.agente)==="lider"));
   const feed = $("#feed"); feed.innerHTML = lista.slice(-400).reverse().map(itemHTML).join("") ||
     `<p class="vazio">Nenhuma atividade ainda. Rode <code>/squad &lt;tarefa&gt;</code> no Claude Code: o que cada agente faz aparece aqui.</p>`;
   FEED_N = lista.length;
@@ -613,11 +657,11 @@ function markdown(src){
 
 /* ---------- partida ---------- */
 (async function(){
-  ESTADO = novoEstado(); montarSala(); montarEtapas([]); aplicarModo();
+  ESTADO = novoEstado(); montarSala(); montarEtapas([]); aplicarModo(); montarChat();
   await carregarGeral(); await carregarRun(); await puxar();
   setInterval(puxar, 1000);
   setInterval(async () => { await carregarGeral(); await carregarRun(); }, 4000);
-  setInterval(() => { for (const k in cartaoDe) desenharCartao(k); }, 5000);
+  setInterval(() => { for (const k in cartaoDe) desenharCartao(k); dicaChat(); }, 5000); dicaChat();
 })();
 </script>
 </body>

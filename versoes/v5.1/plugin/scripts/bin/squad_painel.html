@@ -203,6 +203,11 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
 .links{display:inline-flex;gap:6px;flex-wrap:wrap}
 .links a{color:var(--texto);display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12.5px;padding:4px 10px}
 .links a svg{opacity:.8}
+.abrir{display:inline-flex;gap:4px;margin-left:auto}
+.abrir+.estado{margin-left:6px}
+.abrir:empty+.estado{margin-left:auto}
+.ib{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid var(--borda);background:var(--painel2);color:var(--fraco);cursor:pointer;text-decoration:none}
+.ib:hover{color:var(--texto);border-color:var(--acento)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -313,7 +318,7 @@ const ico = (k, px) => ICONE[k] ? `<svg viewBox="0 0 24 24" width="${px}" height
 const GRUPOS = [["comando","Comando"],["entender","Entender"],["construir","Construir"],["auditar","Auditar"],["fechar","Fechar"]];
 const ETAPAS = [["inicio","Início"],["entender","Entender"],["plano","Plano"],["build","Build"],["auditoria","Auditorias"],["revisao","Revisão"],["fim","Encerramento"]];
 const TIPO = {fala:["💭","diz"],raciocinio:["🧠","pensa"],ferramenta:["•",""],delegacao:["➡️","chama"],inicio_agente:["▶","entrou"],
-  fim_agente:["✅","entregou"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
+  fim_agente:["✅","entregou"],link:["↗","execução"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
 const CAT = {ler:"📖",escrever:"✍️",executar:"⚙️",script:"🧮",pesquisar:"🔎",delegar:"➡️",outro:"•"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -321,7 +326,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 let RUN = null, AUTO = true, POS = 0, EVENTOS = [], ESTADO = {}, FILTRO = null, REPLAY = null, INFO = {agentes:{}}, DOC_ATUAL = null, DOC_MTIME = {};
 const cartaoDe = {};
 
-function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null}; return o; }
+function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null,arquivo:"",execucao:""}; return o; }
 
 /* ---------- montagem ---------- */
 function montarSala(){
@@ -336,10 +341,10 @@ function montarSala(){
       c.className = "cartao" + (k==="lider" ? " lider" : ""); c.dataset.ag = k; c.style.setProperty("--cor", a.cor);
       c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}" title="${a.nome}">${ico(k,20)}</div>
         <div><div class="nome">${a.nome}<span class="modelo" style="display:none"></span></div><div class="papel">${a.papel}</div></div>
-        <span class="estado">ocioso</span></div>
+        <span class="abrir"></span><span class="estado">ocioso</span></div>
         <div class="missao" style="display:none"></div><div class="agora"></div><div class="fala" style="display:none"></div>
         <div class="rodape"><span class="acoes"></span><span class="tempo"></span><span class="tok"></span></div>`;
-      c.onclick = () => { FILTRO = FILTRO===k ? null : k; desenharFiltros(); desenharFeed(); };
+      c.onclick = (ev) => { if (ev.target.closest(".ib")) return; FILTRO = FILTRO===k ? null : k; desenharFiltros(); desenharFeed(); };
       box.appendChild(c); cartaoDe[k]=c;
     }
     g.appendChild(sec);
@@ -361,6 +366,7 @@ function aplicar(e, animar){
   s.ultima = e.ts;
   if (e.ev==="ferramenta"){
     s.status="trabalhando"; s.acoes++; s.agora=(CAT[e.categoria]||"•")+" "+e.texto; if(!s.inicio) s.inicio=e.ts;
+    if (e.categoria==="escrever" && e.alvo) s.arquivo = e.alvo;
     if (e.categoria==="script"){ const sc=ESTADO.scripts; sc.status="trabalhando"; sc.acoes++; sc.agora="🧮 "+e.texto.replace(/^script:\s*/,""); sc.ultima=e.ts; pulsar("scripts",animar); setTimeout(()=>{ if(sc.ultima===e.ts){sc.status="concluido"; desenharCartao("scripts");} }, REPLAY?300:4000); desenharCartao("scripts"); }
   } else if (e.ev==="fala" || e.ev==="raciocinio"){
     s.fala = e.texto; s.falaNova = animar; if (s.status!=="concluido") s.status="trabalhando";
@@ -378,6 +384,8 @@ function aplicar(e, animar){
     if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
   } else if (e.ev==="bloqueio"){
     s.agora="⛔ "+e.texto;
+  } else if (e.ev==="link"){
+    s.execucao = e.url;
   }
   desenharCartao(ag); if (animar) pulsar(ag, true);
   if (e.ev==="bloqueio") BLOQUEIOS.push(e);
@@ -397,12 +405,27 @@ function desenharCartao(ag){
   c.querySelector(".agora").textContent = s.agora || (st==="ocioso" ? "" : "");
   const f = c.querySelector(".fala"); f.style.display = s.fala ? "" : "none";
   if (s.fala && f.textContent !== s.fala){ f.textContent = s.fala; if (s.falaNova){ f.classList.remove("nova"); void f.offsetWidth; f.classList.add("nova"); } }
+  c.querySelector(".abrir").innerHTML = botoesAgente(s);
   const md = c.querySelector(".modelo"); const modelo = s.modelo || INFO.agentes?.[ag]?.modelo; md.style.display = modelo ? "" : "none"; md.textContent = modelo||"";
   c.querySelector(".acoes").textContent = s.acoes ? `${s.acoes} ${s.acoes===1?"ação":"ações"}` : "";
   c.querySelector(".tempo").textContent = s.ultima ? rel(s.ultima) : "";
   const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)} · ${fmtTok(TOK[ag]||0)} tokens` : "";
 }
 let CUSTO = {}, TOK = {}, ENTREGUE = {};
+/* ---------- botões de abrir (documento e execução) ---------- */
+const SVG_DOC = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+const SVG_EXT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+function vscode(rel){ const r = String(INFO.raiz_abs||"").replace(/\\/g,"/").replace(/\/$/,""); const abs = (r.startsWith("/")?"":"/") + r + "/" + rel; return "vscode://file" + encodeURI(abs); }
+function botoesAgente(s){
+  let h = "";
+  if (s.arquivo){
+    const squad = /^(\.squad\/(runs|context)\/|\.squad\/project\.md$|docs\/squad\/).*\.md$|^\.squad\/project\.md$/.test(s.arquivo);
+    h += squad ? `<a class="ib" data-doc="${esc(s.arquivo)}" title="abrir ${esc(s.arquivo)}">${SVG_DOC}</a>`
+               : `<a class="ib" href="${esc(vscode(s.arquivo))}" title="abrir no VS Code: ${esc(s.arquivo)}">${SVG_DOC}</a>`;
+  }
+  if (s.execucao && /^https?:\/\//.test(s.execucao)) h += `<a class="ib" href="${esc(s.execucao)}" target="_blank" rel="noopener noreferrer" title="abrir a execução: ${esc(s.execucao)}">${SVG_EXT}</a>`;
+  return h;
+}
 /* ---------- chat com o squad ---------- */
 const TOKEN = "__SQUAD_TOKEN__";
 function montarChat(){
@@ -436,7 +459,7 @@ const fmtTok = n => n>=1e6 ? (n/1e6).toFixed(1).replace(".",",")+" mi" : n>=1e3 
 const brl = n => n.toFixed(2).replace(".",",");
 /* ---------- modo resumo ---------- */
 let RESUMO = localStorage.getItem("painelModo") !== "completo", ULTIMO_RUN = null, BLOQUEIOS = [];
-const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio"]);
+const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio","link"]);
 function aplicarModo(){ document.body.classList.toggle("resumo", RESUMO); $("#btModo").textContent = RESUMO ? "Ver tudo" : "Só o essencial"; }
 $("#btModo").onclick = () => { RESUMO = !RESUMO; localStorage.setItem("painelModo", RESUMO ? "resumo" : "completo"); aplicarModo(); desenharFeed(); };
 function contagem(achados){ const o={}; for (const m of String(achados||"").matchAll(/([CAMB])=(\d+)/g)) o[m[1]]=+m[2]; return o; }
@@ -506,6 +529,7 @@ function itemHTML(e){
   const [ic, verbo] = TIPO[e.ev] || ["•",""];
   let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
             e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` :
+            e.ev==="link" ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a>` :
             e.via==="painel" ? `<span class="chip">pelo painel → ${esc(AG[e.para]?.nome||e.para)}</span> ${linkar(e.texto||"")} ${ENTREGUE[e.msg_id] ? `<span class="entrega ok">✓ entregue ${hora(ENTREGUE[e.msg_id].ts)}</span>` : `<span class="entrega">⏳ na fila</span>`}` : linkar(e.texto||"");
   return `<div class="item ${e.ev}" data-ag="${ag}">
     <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}" title="${esc(a.nome)}">${ico(ag,14)}</span>

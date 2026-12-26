@@ -8,6 +8,8 @@ Eventos que ele trata:
 - SubagentStart / SubagentStop: quando cada agente entra e sai, com a última mensagem dele.
 - UserPromptSubmit: o que o humano escreveu.
 - Stop: o líder terminou a vez dele e está esperando.
+- PostToolUse (Bash): links de execução impressos pelos comandos (ex.: a URL do run no Airflow
+  ou no Databricks), só dos hosts listados em "## Links do ambiente" no .squad/project.md.
 
 Grava em .squad/painel/atividade.jsonl (fica fora do git), com segredos e CPF/e-mail mascarados.
 Nunca bloqueia nada: sai sempre com 0 e é inerte em projeto sem .squad/.
@@ -16,7 +18,9 @@ import glob
 import hashlib
 import json
 import os
+import re
 import sys
+from urllib.parse import urlparse
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -147,6 +151,36 @@ def ja_vista(root, chave, texto):
     return False
 
 
+URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]]+")
+
+
+def hosts_do_ambiente(root):
+    """Hosts dos links da seção '## Links do ambiente' do project.md."""
+    try:
+        texto = open(os.path.join(root, ".squad", "project.md"), encoding="utf-8").read()
+    except OSError:
+        return set()
+    m = re.search(r"^##\s*Links do ambiente.*?$(.*?)(?=^##\s|\Z)", texto, re.M | re.S)
+    if not m:
+        return set()
+    corpo = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    return {urlparse(u).hostname for u in URL_RE.findall(corpo) if urlparse(u).hostname}
+
+
+def links_de_execucao(root, resposta):
+    hosts = hosts_do_ambiente(root)
+    if not hosts:
+        return []
+    if isinstance(resposta, dict):
+        resposta = " ".join(str(resposta.get(k) or "") for k in ("stdout", "stderr", "output"))
+    vistos = []
+    for u in URL_RE.findall(str(resposta or "")[:200_000]):
+        u = u.rstrip(".,;:")
+        if urlparse(u).hostname in hosts and u not in vistos:
+            vistos.append(u)
+    return vistos[-3:]
+
+
 def gravar(root, eventos):
     pasta = os.path.join(root, ".squad", "painel")
     os.makedirs(pasta, exist_ok=True)
@@ -187,6 +221,9 @@ def main():
             e.update(ev="delegacao", para=(ti.get("subagent_type") or "").split(":")[-1],
                      prompt=m(ti.get("prompt"), MAX_PROMPT), modelo=ti.get("model"))
         eventos.append(e)
+    elif evento == "PostToolUse":
+        for u in links_de_execucao(root, payload.get("tool_response")):
+            eventos.append(dict(base, ev="link", url=m(u, 500), texto=f"link de execução: {urlparse(u).hostname}"))
     elif evento == "SubagentStart":
         eventos.append(dict(base, ev="inicio_agente"))
     elif evento == "SubagentStop":

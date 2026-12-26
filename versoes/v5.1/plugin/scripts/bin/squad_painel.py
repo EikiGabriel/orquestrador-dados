@@ -384,7 +384,7 @@ class Painel(BaseHTTPRequestHandler):
                                    "text/html; charset=utf-8")
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
-                                               "raiz": os.path.basename(ROOT), "demo": DEMO["ativo"]}, ensure_ascii=False))
+                                               "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"]}, ensure_ascii=False))
             if u.path == "/api/run":
                 return self.enviar(json.dumps(estado_run(q.get("id", "")), ensure_ascii=False))
             if u.path == "/api/eventos":

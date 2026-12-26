@@ -284,7 +284,7 @@ def documentos():
                                     {"caminho": ".squad/quality/checklist-processo.md", "nome": "Checklist de processo"},
                                     {"caminho": ".squad/quality/scorecard.md", "nome": "Scorecard de qualidade"}])
     docs = sorted(glob.glob(os.path.join(ROOT, "docs", "squad", "**", "*.md"), recursive=True))
-    grupo("Documentação entregue (docs/squad)", [{"caminho": os.path.relpath(p, ROOT), "nome": os.path.relpath(p, os.path.join(ROOT, "docs", "squad"))} for p in docs])
+    grupo("Documentação entregue (docs/squad)", [{"caminho": os.path.relpath(p, ROOT).replace(os.sep, "/"), "nome": os.path.relpath(p, os.path.join(ROOT, "docs", "squad"))} for p in docs])
     return grupos
 
 

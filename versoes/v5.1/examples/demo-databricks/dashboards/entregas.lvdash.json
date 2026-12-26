@@ -1,0 +1,275 @@
+{
+  "datasets": [
+    {
+      "name": "entregas",
+      "displayName": "Entregas por dia",
+      "queryLines": [
+        "SELECT transportadora_id, dia, qtd_entregas\n",
+        "FROM workspace.entregas_gold.fct_entregas_diarias"
+      ]
+    },
+    {
+      "name": "em_aberto",
+      "displayName": "Pedidos em aberto",
+      "queryLines": [
+        "SELECT * FROM workspace.entregas_gold.pedidos_em_aberto"
+      ]
+    },
+    {
+      "name": "ultimas",
+      "displayName": "Últimas entregas",
+      "queryLines": [
+        "SELECT p.pedido_id, p.transportadora_id, p.destinatario_nome, p.destinatario_cpf, e.ocorrido_em_utc\n",
+        "FROM workspace.entregas_silver.stg_eventos e\n",
+        "JOIN workspace.entregas_silver.stg_pedidos p ON p.pedido_id = CAST(replace(e.pedido_ref, 'P-', '') AS INT)\n",
+        "WHERE e.tipo = 'ENTREGUE'\n",
+        "ORDER BY e.ocorrido_em_utc DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "entregas",
+      "displayName": "Entregas",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Entregas\n",
+                "Entregas por transportadora e dia (dia em UTC)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "total_entregas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "entregas",
+                  "fields": [
+                    {
+                      "name": "sum(qtd_entregas)",
+                      "expression": "SUM(`qtd_entregas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(qtd_entregas)",
+                  "displayName": "Entregas no período"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Entregas no período"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "total_aberto",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "em_aberto",
+                  "fields": [
+                    {
+                      "name": "count(pedido_id)",
+                      "expression": "COUNT(`pedido_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(pedido_id)",
+                  "displayName": "Pedidos em aberto"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pedidos em aberto"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "entregas_por_dia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "entregas",
+                  "fields": [
+                    {
+                      "name": "dia",
+                      "expression": "`dia`"
+                    },
+                    {
+                      "name": "sum(qtd_entregas)",
+                      "expression": "SUM(`qtd_entregas`)"
+                    },
+                    {
+                      "name": "transportadora_id",
+                      "expression": "`transportadora_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dia",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Dia"
+                },
+                "y": {
+                  "fieldName": "sum(qtd_entregas)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Entregas"
+                },
+                "color": {
+                  "fieldName": "transportadora_id",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Transportadora"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Entregas por dia"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ultimas_entregas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ultimas",
+                  "fields": [
+                    {
+                      "name": "pedido_id",
+                      "expression": "`pedido_id`"
+                    },
+                    {
+                      "name": "transportadora_id",
+                      "expression": "`transportadora_id`"
+                    },
+                    {
+                      "name": "destinatario_nome",
+                      "expression": "`destinatario_nome`"
+                    },
+                    {
+                      "name": "destinatario_cpf",
+                      "expression": "`destinatario_cpf`"
+                    },
+                    {
+                      "name": "ocorrido_em_utc",
+                      "expression": "`ocorrido_em_utc`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "pedido_id",
+                    "displayName": "Pedido"
+                  },
+                  {
+                    "fieldName": "transportadora_id",
+                    "displayName": "Transportadora"
+                  },
+                  {
+                    "fieldName": "destinatario_nome",
+                    "displayName": "Destinatário"
+                  },
+                  {
+                    "fieldName": "destinatario_cpf",
+                    "displayName": "CPF"
+                  },
+                  {
+                    "fieldName": "ocorrido_em_utc",
+                    "displayName": "Entregue em (UTC)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Últimas entregas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ]
+    }
+  ]
+}

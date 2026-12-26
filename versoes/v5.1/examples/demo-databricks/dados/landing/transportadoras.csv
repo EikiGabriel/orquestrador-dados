@@ -1,0 +1,4 @@
+transportadora_id,razao_social,cnpj,email_contato,encerrada_em
+T01,RapidoLog Transportes Ltda,11.111.111/0001-11,contratos@rapidolog.example,
+T02,SulExpress Encomendas SA,22.222.222/0001-22,financeiro@sulexpress.example,
+T03,Joana Prado Fretes MEI,33.333.333/0001-33,joana.prado@fretes.example,2026-11-20

@@ -1,0 +1,47 @@
+resources:
+  jobs:
+    entregas_diario:
+      name: entregas_diario
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalogo
+          default: ${var.catalogo}
+        - name: raiz
+          default: ${workspace.file_path}
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: UTC
+        pause_status: PAUSED
+      tasks:
+        - task_key: preparar
+          notebook_task:
+            notebook_path: ../notebooks/00_preparar.py
+        - task_key: ingerir
+          depends_on: [{task_key: preparar}]
+          notebook_task:
+            notebook_path: ../notebooks/01_ingerir.py
+        - task_key: tratar
+          depends_on: [{task_key: ingerir}]
+          notebook_task:
+            notebook_path: ../notebooks/02_tratar.py
+        - task_key: publicar
+          depends_on: [{task_key: tratar}]
+          notebook_task:
+            notebook_path: ../notebooks/03_publicar.py
+        - task_key: testar
+          depends_on: [{task_key: publicar}]
+          notebook_task:
+            notebook_path: ../notebooks/80_testar.py
+
+    exportacao_financeiro:
+      name: exportacao_financeiro
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalogo
+          default: ${var.catalogo}
+        - name: mes
+          default: "2026-11"
+      tasks:
+        - task_key: exportar
+          notebook_task:
+            notebook_path: ../notebooks/90_exportar_financeiro.py

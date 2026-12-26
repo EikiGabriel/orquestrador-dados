@@ -20,6 +20,11 @@ PROJECT_MD = """# Perfil do projeto (.squad/project.md)
 - Consumidores dos dados: painel de sellers do BI, exportação mensal do Financeiro, parceiro PagaFácil (externo)
 - Fuso de negócio: America/Sao_Paulo
 
+## Links do ambiente
+- Airflow: http://localhost:8080/dags/repasse_diario/grid
+- Databricks: https://exemplo.cloud.databricks.com/jobs
+- Repositório: https://github.com/exemplo/marketplace
+
 ## Orçamento do squad
 - orcamento_run_usd: 40
 - max_iteracoes: 2
@@ -57,6 +62,36 @@ AGENTES = {
 }
 
 
+# tokens de exemplo por agente (só para o demo mostrar gasto e tokens; não são medidos)
+TOKENS_DEMO = {
+    "perfilador-dados": ("sonnet", 6_000, 9_000, 380_000, 60_000),
+    "explorador-impacto": ("sonnet", 4_000, 6_000, 250_000, 45_000),
+    "regras-negocio": ("sonnet", 9_000, 18_000, 900_000, 110_000),
+    "eng-dados": ("opus", 14_000, 32_000, 2_100_000, 160_000),
+    "eng-infra": ("sonnet", 7_000, 12_000, 600_000, 80_000),
+    "eng-orquestracao": ("sonnet", 6_000, 10_000, 520_000, 70_000),
+    "seguranca": ("opus", 8_000, 14_000, 900_000, 90_000),
+    "testador-adversarial": ("opus", 9_000, 16_000, 1_000_000, 95_000),
+    "revisor": ("opus", 10_000, 15_000, 1_200_000, 100_000),
+    "documentador": ("sonnet", 5_000, 11_000, 300_000, 50_000),
+}
+PRECOS_DEMO = {"moeda": "USD", "modelos": {
+    "opus-5-5": {"entrada_por_mtok": 4.0, "saida_por_mtok": 20.0, "cache_leitura_por_mtok": 0.2, "cache_escrita_por_mtok": 5.0, "cache_escrita_1h_por_mtok": 8.0},
+    "sonnet-5-5": {"entrada_por_mtok": 2.0, "saida_por_mtok": 10.0, "cache_leitura_por_mtok": 0.1, "cache_escrita_por_mtok": 2.5, "cache_escrita_1h_por_mtok": 4.0}}}
+
+
+def uso_demo(raiz, agente):
+    """Grava um SubagentStop com tokens de exemplo, no formato do hook de telemetria."""
+    if agente not in TOKENS_DEMO:
+        return
+    modelo, t_in, t_out, c_read, c_write = TOKENS_DEMO[agente]
+    e = {"ts": agora(), "event": "SubagentStop", "agent": agente, "agent_id": f"demo-{agente}",
+         "modelo": f"claude-{modelo}-5-5", "tokens_in": t_in, "tokens_out": t_out,
+         "cache_read": c_read, "cache_write": 0, "cache_write_1h": c_write}
+    with open(os.path.join(raiz, ".squad", "quality", "events.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(e) + "\n")
+
+
 def preparar():
     raiz = tempfile.mkdtemp(prefix="squad-painel-demo-")
     sq = os.path.join(raiz, ".squad")
@@ -72,6 +107,7 @@ def preparar():
         "explorador-impacto": "sonnet", "documentador": "sonnet"}}))
     for nome, desc in AGENTES.items():
         escrever(raiz, f".claude/agents/{nome}.md", f"---\nname: {nome}\ndescription: {desc}\n---\n\n# {nome}\n\n{desc}\n\n(Na instalação real, aqui aparece o prompt completo do agente.)\n")
+    escrever(raiz, ".squad/finops/precos.json", json.dumps(PRECOS_DEMO))
     estado(raiz, status="em_andamento", passo=0, iter=0, modo=None)
     return raiz
 
@@ -178,8 +214,10 @@ ROTEIRO = [
     f("eng-infra", "executar", "terraform fmt -check e validate", ""),
     ("ev", "eng-infra", "fim_agente", "I-3 pronto. fmt e validate ok; checkov 18/18.", {}),
     f("eng-orquestracao", "executar", "python3 scripts/check_dags.py", ""),
+    ("ev", "eng-orquestracao", "link", "link de execução: localhost", {"url": "http://localhost:8080/dags/repasse_diario/grid?dag_run_id=manual__2026-12-01"}),
     ("ev", "eng-orquestracao", "fim_agente", "DAG repasse_diario pronta; gate orq.validate ok.", {}),
     f("eng-dados", "executar", "rm -f dev.db && python3 scripts/run_pipeline.py", ""),
+    ("ev", "eng-dados", "link", "link de execução: exemplo.cloud.databricks.com", {"url": "https://exemplo.cloud.databricks.com/jobs/123/runs/456"}),
     f("eng-dados", "executar", "python3 scripts/run_tests.py (14 testes)", ""),
     ("doc", f"{R}/03-dados-iter1.md", "## Entrega: dados\n\nSTATUS: CONCLUIDO\n\n| gate | exit |\n|---|---|\n| data.build | 0 |\n| data.test | 0 (14/14) |\n\n<!-- squad:resumo\nstatus: CONCLUIDO\nachados: C=0 A=0 M=0 B=0\nentrega: fct_repasse_seller(seller_id, data_repasse, valor_repasse_cent, retido); vw_repasse_parceiro(seller_id, data_repasse, valor_repasse)\n-->\n"),
     ("ev", "eng-dados", "fim_agente", "Repasse, publicação por data D e view do parceiro. 14 testes passam.", {}),
@@ -233,6 +271,8 @@ def rodar(raiz, velocidade=1.0):
         if tipo == "ev":
             _, agente, ev_tipo, texto, extra = passo
             ev(raiz, agente, ev_tipo, texto, **extra)
+            if ev_tipo == "fim_agente":
+                uso_demo(raiz, agente)
             espera = 2.6 if ev_tipo in ("fala", "aguardando") else 1.6
         elif tipo == "doc":
             escrever(raiz, passo[1], passo[2])

@@ -11,6 +11,13 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 *{box-sizing:border-box}
+html{color-scheme:dark;scrollbar-color:var(--borda) var(--bg)}
+*{scrollbar-width:thin;scrollbar-color:var(--borda) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--borda);border-radius:999px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--muito-fraco)}
+::-webkit-scrollbar-corner{background:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--texto);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,select{font:inherit;color:inherit}
 .app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
@@ -85,7 +92,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--fraco
 .cartao.aguardando{opacity:1;border-color:var(--alerta);box-shadow:0 0 0 1px var(--alerta)}
 .cartao.aguardando .estado{color:var(--alerta);border-color:var(--alerta)}
 .cartao.lider{grid-column:span 2}
-.grupo.comando .cartoes{grid-template-columns:minmax(240px,1fr) minmax(300px,1.6fr) minmax(240px,1fr)}
+.grupo.comando .cartoes{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}
 .cartao .topo{flex-wrap:wrap}
 .grupo.comando .cartao.lider{grid-column:auto}
 .cartao.flash{animation:flash .9s ease}
@@ -144,6 +151,65 @@ a.doc:hover{text-decoration:underline}
 .bloco-squad .kv{display:flex;flex-wrap:wrap;gap:6px}
 .bloco-squad .kv span{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--painel2);border:1px solid var(--borda)}
 .frontmatter{font-size:12px;color:var(--fraco);border:1px dashed var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:12px}
+/* modo resumo: só o que importa */
+.so-resumo{display:none}
+body.resumo .so-resumo{display:block}
+body.resumo .so-completo{display:none}
+body.resumo .cartao{min-height:0;opacity:1}
+body.resumo .cartao.concluido{opacity:.55}
+body.resumo .cartao .papel,body.resumo .cartao .missao,body.resumo .cartao .rodape,body.resumo .cartao .modelo{display:none!important}
+body.resumo .cartao .fala{-webkit-line-clamp:2}
+body.resumo #filtros{display:none}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado) :is(.agora,.fala){display:none!important}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado){padding:6px 10px}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado) .avatar{width:26px;height:26px}
+body.resumo .cartao.ocioso{opacity:.35}
+body.resumo .cartoes{align-items:start}
+body.resumo .cartao.chamado{opacity:.8;border-style:dashed}
+body.resumo .grupo .cartoes{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.importa{border-radius:var(--raio);padding:10px 12px;margin-bottom:12px;border:1px solid var(--borda);background:var(--painel)}
+.importa h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--fraco)}
+.importa.voce{border-color:rgba(210,153,34,.7);background:rgba(210,153,34,.10)}
+.importa.voce h3{color:#f0c060}
+.importa.alerta{border-color:rgba(248,81,73,.6);background:rgba(248,81,73,.08)}
+.importa.alerta h3{color:#ff8a80}
+.importa.tudo-ok{border-color:rgba(63,185,80,.5)}
+.importa.tudo-ok h3{color:var(--ok)}
+.importa ul{margin:0;padding-left:16px}
+.importa li{margin:4px 0;font-size:13px}
+.agora-lin{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.agora-lin .mini{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:9px;font-weight:800;color:#0b1020}
+body.resumo #chModo{display:none}
+.gasto-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gasto-nums b{display:block;font-size:20px;line-height:1.2;white-space:nowrap}
+.gasto-nums small,.gasto-ag small{display:block;color:var(--fraco);font-size:11.5px;white-space:nowrap}
+.gasto-ag{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.gasto-ag .mini{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;color:#0b1020}
+.gasto-ag .vl{text-align:right;white-space:nowrap}
+.barra{height:6px;border-radius:999px;background:var(--painel2);margin-top:6px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:999px}
+header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
+body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{line-height:1.2} body.resumo .cartao .estado{font-size:10.5px;padding:1px 7px}
+.marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.chat{position:sticky;bottom:-14px;margin:10px -14px -14px;padding:10px 14px 14px;background:var(--painel);border-top:1px solid var(--borda)}
+.chat-cab{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fraco);margin-bottom:6px}
+.chat-cab{white-space:nowrap}
+.chat select{padding:3px 6px;font-size:12.5px;min-width:0;max-width:170px}
+.retomar{margin-left:auto;display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.chat textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:44px;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
+.chat textarea:focus{outline:none;border-color:var(--acento)}
+.chat-rod{display:flex;align-items:center;gap:8px;margin-top:6px}
+.chat-rod .vazio{flex:1;font-size:11.5px}
+.entrega{display:inline-block;margin-left:6px;font-size:11px;color:var(--fraco)}
+.entrega.ok{color:var(--ok)}
+.links{display:inline-flex;gap:6px;flex-wrap:wrap}
+.links a{color:var(--texto);display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12.5px;padding:4px 10px}
+.links a svg{opacity:.8}
+.abrir{display:inline-flex;gap:4px;margin-left:auto}
+.abrir+.estado{margin-left:6px}
+.abrir:empty+.estado{margin-left:auto}
+.ib{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid var(--borda);background:var(--painel2);color:var(--fraco);cursor:pointer;text-decoration:none}
+.ib:hover{color:var(--texto);border-color:var(--acento)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -156,15 +222,26 @@ a.doc:hover{text-decoration:underline}
     <span class="chip" id="chIter">iteração <b>–</b></span>
     <span class="chip" id="chCusto">custo <b>–</b></span>
     <span class="chip" id="chVeredito" style="display:none"></span>
+    <span class="links" id="links"></span>
     <span class="espaco"></span>
     <span class="vivo" id="vivo"><i></i><span>ao vivo</span></span>
     <button class="btn" id="btReplay" title="Repetir o run do começo">▶ Replay</button>
     <select id="selVel" title="Velocidade do replay"><option value="1">1×</option><option value="4" selected>4×</option><option value="15">15×</option></select>
+    <button class="btn" id="btModo" title="Alternar entre só o essencial e tudo">Ver tudo</button>
     <button class="btn" id="btDocs">📄 Documentos</button>
   </header>
   <div class="etapas" id="etapas"></div>
   <main>
-    <div class="coluna" id="colMissao">
+    <div class="coluna">
+     <div class="so-resumo" id="colResumo">
+      <h2>O que importa</h2>
+      <div id="impVoce"></div>
+      <div id="impAlertas"></div>
+      <div id="impGasto"></div>
+      <div class="importa"><h3>Critérios de aceite</h3><ul id="impCA"></ul></div>
+      <div class="importa"><h3>Trabalhando agora</h3><div id="impAgora"></div></div>
+     </div>
+     <div class="so-completo" id="colMissao">
       <h2>Objetivo do projeto</h2>
       <div class="caixa" id="cxObjetivo"><span class="vazio">carregando…</span></div>
       <h2>Tarefa deste run</h2>
@@ -177,6 +254,7 @@ a.doc:hover{text-decoration:underline}
       <div class="caixa"><ul class="lista" id="lsTk"></ul></div>
       <h2>Relatórios do run</h2>
       <div class="caixa"><ul class="lista" id="lsRel"></ul></div>
+     </div>
     </div>
     <div class="coluna sala" id="sala">
       <svg class="cabos" id="cabos"></svg>
@@ -186,6 +264,12 @@ a.doc:hover{text-decoration:underline}
       <h2>Linha do tempo</h2>
       <div class="filtros" id="filtros"></div>
       <div class="feed" id="feed"></div>
+      <form class="chat" id="chat" autocomplete="off">
+        <div class="chat-cab">Falar com <select id="chatPara"></select>
+          <label class="retomar" title="Se o líder estiver parado esperando, o painel retoma a sessão dele (claude -p --resume) para ler a sua mensagem. Gasta tokens."><input type="checkbox" id="chatRetomar"> retomar o líder parado</label></div>
+        <textarea id="chatTxt" rows="2" maxlength="4000" placeholder="Escreva uma ordem ou pergunta para o squad… (Ctrl+Enter envia)"></textarea>
+        <div class="chat-rod"><span class="vazio" id="chatDica"></span><button class="btn ativo" type="submit">Enviar</button></div>
+      </form>
     </div>
   </main>
 </div>
@@ -217,10 +301,27 @@ const AG = {
   "revisor":{nome:"Revisor",papel:"portão final e veredito",cor:"#fb923c",sig:"RV",grupo:"auditar"},
   "documentador":{nome:"Documentador",papel:"docs do que mudou",cor:"#fde047",sig:"DC",grupo:"fechar"},
 };
+/* ícones de traço (24×24), desenhados aqui para não depender de internet */
+const ICONE = {
+  humano:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
+  lider:'<path d="M3 18 4.5 7l5 5L12 5l2.5 7 5-5L21 18z"/><path d="M5 21h14"/>',
+  scripts:'<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 10 3 2.5L7 15"/><path d="M12.5 15H17"/>',
+  "regras-negocio":'<path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M7 7 4 14a3 3 0 0 0 6 0z"/><path d="m17 7-3 7a3 3 0 0 0 6 0z"/>',
+  "perfilador-dados":'<path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V7"/><path d="M18 17v-8"/>',
+  "explorador-impacto":'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  "eng-dados":'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  "eng-infra":'<path d="M2 18h20"/><path d="M4 18v-2a8 8 0 0 1 16 0v2"/><path d="M10 9V5h4v4"/><path d="M2 18v2h20v-2"/>',
+  "eng-orquestracao":'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/>',
+  seguranca:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  "testador-adversarial":'<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0"/><path d="M12 11v9"/><path d="M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 19l4-2M20 19l-4-2"/>',
+  revisor:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
+  documentador:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+};
+const ico = (k, px) => ICONE[k] ? `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONE[k]}</svg>` : (AG[k]?.sig || "?");
 const GRUPOS = [["comando","Comando"],["entender","Entender"],["construir","Construir"],["auditar","Auditar"],["fechar","Fechar"]];
 const ETAPAS = [["inicio","Início"],["entender","Entender"],["plano","Plano"],["build","Build"],["auditoria","Auditorias"],["revisao","Revisão"],["fim","Encerramento"]];
 const TIPO = {fala:["💭","diz"],raciocinio:["🧠","pensa"],ferramenta:["•",""],delegacao:["➡️","chama"],inicio_agente:["▶","entrou"],
-  fim_agente:["✅","entregou"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
+  fim_agente:["✅","entregou"],link:["↗","execução"],retomada:["▶","retomado"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
 const CAT = {ler:"📖",escrever:"✍️",executar:"⚙️",script:"🧮",pesquisar:"🔎",delegar:"➡️",outro:"•"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -228,7 +329,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 let RUN = null, AUTO = true, POS = 0, EVENTOS = [], ESTADO = {}, FILTRO = null, REPLAY = null, INFO = {agentes:{}}, DOC_ATUAL = null, DOC_MTIME = {};
 const cartaoDe = {};
 
-function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null}; return o; }
+function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null,arquivo:"",execucao:""}; return o; }
 
 /* ---------- montagem ---------- */
 function montarSala(){
@@ -241,12 +342,12 @@ function montarSala(){
       if (a.grupo!==gid) continue;
       const c = document.createElement("div");
       c.className = "cartao" + (k==="lider" ? " lider" : ""); c.dataset.ag = k; c.style.setProperty("--cor", a.cor);
-      c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}">${a.sig}</div>
+      c.innerHTML = `<div class="topo"><div class="avatar" style="background:${a.cor}" title="${a.nome}">${ico(k,20)}</div>
         <div><div class="nome">${a.nome}<span class="modelo" style="display:none"></span></div><div class="papel">${a.papel}</div></div>
-        <span class="estado">ocioso</span></div>
+        <span class="abrir"></span><span class="estado">ocioso</span></div>
         <div class="missao" style="display:none"></div><div class="agora"></div><div class="fala" style="display:none"></div>
         <div class="rodape"><span class="acoes"></span><span class="tempo"></span><span class="tok"></span></div>`;
-      c.onclick = () => { FILTRO = FILTRO===k ? null : k; desenharFiltros(); desenharFeed(); };
+      c.onclick = (ev) => { if (ev.target.closest(".ib")) return; FILTRO = FILTRO===k ? null : k; desenharFiltros(); desenharFeed(); };
       box.appendChild(c); cartaoDe[k]=c;
     }
     g.appendChild(sec);
@@ -263,10 +364,12 @@ function montarEtapas(feitas){
 /* ---------- eventos -> estado dos agentes ---------- */
 function chave(ag){ return AG[ag] ? ag : (ag||"").split(":").pop(); }
 function aplicar(e, animar){
+  if (e.ev==="entregue"){ ENTREGUE[e.msg_id]=e; return; }
   const ag = chave(e.agente); const s = ESTADO[ag]; if (!s) return;
   s.ultima = e.ts;
   if (e.ev==="ferramenta"){
     s.status="trabalhando"; s.acoes++; s.agora=(CAT[e.categoria]||"•")+" "+e.texto; if(!s.inicio) s.inicio=e.ts;
+    if (e.categoria==="escrever" && e.alvo) s.arquivo = e.alvo;
     if (e.categoria==="script"){ const sc=ESTADO.scripts; sc.status="trabalhando"; sc.acoes++; sc.agora="🧮 "+e.texto.replace(/^script:\s*/,""); sc.ultima=e.ts; pulsar("scripts",animar); setTimeout(()=>{ if(sc.ultima===e.ts){sc.status="concluido"; desenharCartao("scripts");} }, REPLAY?300:4000); desenharCartao("scripts"); }
   } else if (e.ev==="fala" || e.ev==="raciocinio"){
     s.fala = e.texto; s.falaNova = animar; if (s.status!=="concluido") s.status="trabalhando";
@@ -284,13 +387,19 @@ function aplicar(e, animar){
     if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
   } else if (e.ev==="bloqueio"){
     s.agora="⛔ "+e.texto;
+  } else if (e.ev==="retomada"){
+    s.status="trabalhando"; s.agora="▶ retomado pelo painel"; if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
+  } else if (e.ev==="link"){
+    s.execucao = e.url;
   }
   desenharCartao(ag); if (animar) pulsar(ag, true);
+  if (e.ev==="bloqueio") BLOQUEIOS.push(e);
+  desenharResumo();
 }
 function pulsar(ag, animar){ const c=cartaoDe[ag]; if(!c||!animar) return; c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
 
 function rel(ts){ if(!ts) return ""; const s=Math.max(0,(Date.now()-Date.parse(ts))/1000); if (REPLAY) return ""; return s<60?`há ${s|0}s`:s<3600?`há ${(s/60)|0} min`:`há ${(s/3600)|0} h`; }
-const ROTULO = {ocioso:"ocioso",chamado:"chamado",trabalhando:"trabalhando",concluido:"concluído",aguardando:"esperando você"};
+const ROTULO = {ocioso:"não entrou",chamado:"na fila",trabalhando:"trabalhando",concluido:"concluído",aguardando:"esperando você"};
 function desenharCartao(ag){
   const c = cartaoDe[ag]; const s = ESTADO[ag]; if (!c||!s) return;
   let st = s.status;
@@ -301,12 +410,120 @@ function desenharCartao(ag){
   c.querySelector(".agora").textContent = s.agora || (st==="ocioso" ? "" : "");
   const f = c.querySelector(".fala"); f.style.display = s.fala ? "" : "none";
   if (s.fala && f.textContent !== s.fala){ f.textContent = s.fala; if (s.falaNova){ f.classList.remove("nova"); void f.offsetWidth; f.classList.add("nova"); } }
+  c.querySelector(".abrir").innerHTML = botoesAgente(s);
   const md = c.querySelector(".modelo"); const modelo = s.modelo || INFO.agentes?.[ag]?.modelo; md.style.display = modelo ? "" : "none"; md.textContent = modelo||"";
   c.querySelector(".acoes").textContent = s.acoes ? `${s.acoes} ${s.acoes===1?"ação":"ações"}` : "";
   c.querySelector(".tempo").textContent = s.ultima ? rel(s.ultima) : "";
-  const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)}` : "";
+  const custo = (CUSTO[ag]); c.querySelector(".tok").textContent = custo ? `US$ ${custo.toFixed(2)} · ${fmtTok(TOK[ag]||0)} tokens` : "";
 }
-let CUSTO = {};
+let CUSTO = {}, TOK = {}, ENTREGUE = {};
+/* ---------- botões de abrir (documento e execução) ---------- */
+const SVG_DOC = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+const SVG_EXT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+function vscode(rel){ const r = String(INFO.raiz_abs||"").replace(/\\/g,"/").replace(/\/$/,""); const abs = (r.startsWith("/")?"":"/") + r + "/" + rel; return "vscode://file" + encodeURI(abs); }
+function botoesAgente(s){
+  let h = "";
+  if (s.arquivo){
+    const squad = /^(\.squad\/(runs|context)\/|\.squad\/project\.md$|docs\/squad\/).*\.md$|^\.squad\/project\.md$/.test(s.arquivo);
+    h += squad ? `<a class="ib" data-doc="${esc(s.arquivo)}" title="abrir ${esc(s.arquivo)}">${SVG_DOC}</a>`
+               : `<a class="ib" href="${esc(vscode(s.arquivo))}" title="abrir no VS Code: ${esc(s.arquivo)}">${SVG_DOC}</a>`;
+  }
+  if (s.execucao && /^https?:\/\//.test(s.execucao)) h += `<a class="ib" href="${esc(s.execucao)}" target="_blank" rel="noopener noreferrer" title="abrir a execução: ${esc(s.execucao)}">${SVG_EXT}</a>`;
+  return h;
+}
+/* ---------- chat com o squad ---------- */
+const TOKEN = "__SQUAD_TOKEN__";
+function montarChat(){
+  $("#chatPara").innerHTML = Object.entries(AG).filter(([k]) => !["humano","scripts"].includes(k))
+    .map(([k,a]) => `<option value="${k}">${esc(a.nome)}</option>`).join("");
+}
+function dicaChat(){
+  const para = $("#chatPara").value, L = ESTADO.lider || {}, s = ESTADO[para] || {};
+  let t;
+  const R = INFO.retomada || {};
+  if (INFO.demo) t = "Demo: a entrega e a resposta são simuladas.";
+  else if (R.rodando) t = "Retomando a sessão do líder para ele ler a sua mensagem…";
+  else if (para !== "lider" && s.status !== "trabalhando") t = "Esse agente não está rodando: a mensagem vai ao líder, que repassa.";
+  else if (L.status === "trabalhando" || s.status === "trabalhando") t = "Entra na próxima ação do agente, sem interromper o que ele faz.";
+  else if (R.ativa && R.disponivel) t = "O líder está parado: o painel retoma a sessão dele para ler a mensagem (gasta tokens).";
+  else if (R.ativa) t = "O líder está parado e não achei o comando claude: a mensagem entra quando você escrever no terminal.";
+  else t = "O líder está parado: a mensagem entra quando ele voltar a trabalhar ou quando você escrever no terminal.";
+  $("#chatDica").textContent = t;
+}
+async function enviarChat(ev){
+  ev?.preventDefault();
+  const txt = $("#chatTxt").value.trim(); if (!txt) return;
+  try{
+    const r = await fetch("/api/mensagem", {method:"POST", headers:{"Content-Type":"application/json","X-Squad-Token":TOKEN},
+      body: JSON.stringify({para: $("#chatPara").value, texto: txt})});
+    if (!r.ok) throw new Error((await r.json()).erro || r.status);
+    $("#chatTxt").value = ""; toast("Mensagem enviada ao squad"); puxar();
+  }catch(e){ toast("Não consegui enviar: " + e.message); }
+}
+$("#chat").onsubmit = enviarChat;
+$("#chatTxt").addEventListener("keydown", e => { if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) enviarChat(e); });
+$("#chatPara").onchange = dicaChat;
+$("#chatRetomar").onchange = async e => {
+  try{
+    const r = await fetch("/api/retomada", {method:"POST", headers:{"Content-Type":"application/json","X-Squad-Token":TOKEN}, body: JSON.stringify({ativa: e.target.checked})});
+    INFO.retomada = Object.assign(INFO.retomada||{}, await r.json()); dicaChat();
+  }catch(_){ toast("Não consegui mudar a retomada"); }
+};
+const tokensDe = a => (a.tokens_in||0)+(a.tokens_out||0)+(a.cache_read||0)+(a.cache_write||0)+(a.cache_write_1h||0);
+const fmtTok = n => n>=1e6 ? (n/1e6).toFixed(1).replace(".",",")+" mi" : n>=1e3 ? Math.round(n/1e3)+" mil" : String(n|0);
+const brl = n => n.toFixed(2).replace(".",",");
+/* ---------- modo resumo ---------- */
+let RESUMO = localStorage.getItem("painelModo") !== "completo", ULTIMO_RUN = null, BLOQUEIOS = [];
+const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio","link","retomada"]);
+function aplicarModo(){ document.body.classList.toggle("resumo", RESUMO); $("#btModo").textContent = RESUMO ? "Ver tudo" : "Só o essencial"; }
+$("#btModo").onclick = () => { RESUMO = !RESUMO; localStorage.setItem("painelModo", RESUMO ? "resumo" : "completo"); aplicarModo(); desenharFeed(); };
+function contagem(achados){ const o={}; for (const m of String(achados||"").matchAll(/([CAMB])=(\d+)/g)) o[m[1]]=+m[2]; return o; }
+function desenharResumo(){
+  if (!RESUMO) return;
+  const r = ULTIMO_RUN || {}; const L = ESTADO.lider || {};
+  // 1. precisa de você
+  $("#impVoce").innerHTML = L.status==="aguardando"
+    ? `<div class="importa voce"><h3>⏸ Precisa de você</h3><div>${linkar(L.fala||"O líder está esperando a sua resposta.")}</div></div>` : "";
+  // 2. alertas
+  const al = [];
+  for (const b of BLOQUEIOS.slice(-3)) al.push(`⛔ <b>${esc(AG[chave(b.agente)]?.nome||b.agente)}</b> foi bloqueado: ${esc(b.texto)}`);
+  const pref = x => parseInt(x.arquivo, 10) || 0;
+  const atual = Math.max(0, ...(r.relatorios||[]).map(pref));
+  for (const x of (r.relatorios||[]).filter(x => pref(x) === atual)){
+    const c = contagem(x.achados), st = String(x.status||"").toUpperCase(), nome = esc(x.arquivo.replace(/\.md$/,""));
+    const link = `<a class="doc" data-doc=".squad/runs/${esc(RUN)}/${esc(x.arquivo)}">${nome}</a>`;
+    if (/BLOQUEADO|FALHOU|ERRO|REPROVADO/.test(st)) al.push(`❌ ${link}: ${esc(x.status)}`);
+    else if (c.C||c.A) al.push(`⚠️ ${link}: ${c.C?`<span class="sev CRITICA">${c.C} crítico</span> `:""}${c.A?`<span class="sev ALTA">${c.A} alto</span>`:""}`);
+  }
+  for (const t of (r.tickets||[]).filter(t => /ALTA|CRITICA/.test(t.sev))) al.push(`<span class="sev ${esc(t.sev)}">${esc(t.sev)}</span> <b>${esc(t.id)}</b> → ${esc(t.dono)}`);
+  if (r.veredito && !/^APROVADO$/.test(r.veredito)) al.push(`🧾 Veredito do revisor: <b>${esc(r.veredito)}</b>`);
+  const cu = r.custo || {}, orc = parseFloat(String(INFO.projeto?.orcamento||"").replace(",", ".")) || 0, pa = cu.por_agente || [];
+  if (orc && cu.total >= 0.8*orc) al.push(`💸 Gasto em <b>${Math.round(100*cu.total/orc)}%</b> do orçamento (US$ ${brl(cu.total)} de US$ ${brl(orc)})`);
+  if (r.riscos && r.riscos !== "nenhum") for (const rk of r.riscos.split(";").map(x=>x.trim()).filter(Boolean)){
+    const [id, dono, prazo, ...txt] = rk.split(">");
+    al.push(txt.length ? `🤝 Risco aceito <b>${esc(id)}</b>: ${esc(txt.join(">"))} <span class="vazio" style="font-style:normal">(dono: ${esc(dono)}, prazo ${esc(prazo)})</span>` : `🤝 Risco aceito: ${esc(rk)}`); }
+  $("#impAlertas").innerHTML = al.length
+    ? `<div class="importa alerta"><h3>Alertas (${al.length})</h3><ul>${al.map(x=>`<li>${x}</li>`).join("")}</ul></div>`
+    : `<div class="importa tudo-ok"><h3>✓ Nenhum alerta</h3><div class="vazio">Nada falhou nem foi marcado como crítico até agora.</div></div>`;
+  // gasto e tokens
+  if (pa.length){
+    const tot = pa.reduce((s,a)=>s+tokensDe(a),0), out = pa.reduce((s,a)=>s+(a.tokens_out||0),0), cache = pa.reduce((s,a)=>s+(a.cache_read||0),0);
+    const pct = orc ? Math.min(100, 100*cu.total/orc) : 0, cor = pct>=100 ? "var(--erro, #f85149)" : pct>=80 ? "#d29922" : "var(--ok)";
+    const top = Object.entries(CUSTO).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    $("#impGasto").innerHTML = `<div class="importa"><h3>Gasto deste run</h3>
+      <div class="gasto-nums"><div><b>US$ ${brl(cu.total)}</b><small>${orc?`de US$ ${brl(orc)}`:"em dólar"}</small></div><div><b>${fmtTok(tot)}</b><small>tokens</small></div></div>
+      ${orc?`<div class="barra"><i style="width:${pct}%;background:${cor}"></i></div>`:""}
+      <div class="vazio" style="margin-top:6px;font-style:normal;font-size:12px">${fmtTok(cache)} relidos do cache · ${fmtTok(out)} escritos</div>
+      ${top.length?`<div style="margin-top:8px">${top.map(([k,v]) => `<div class="gasto-ag"><span class="mini" style="background:${AG[k]?.cor||"#888"}">${ico(k,13)}</span><span class="nm">${esc(AG[k]?.nome||k)}</span><span class="vl"><b>US$ ${brl(v)}</b><small>${fmtTok(TOK[k]||0)} tokens</small></span></div>`).join("")}</div>`:""}
+      <div class="vazio" style="margin-top:6px;font-size:11.5px">Conta os agentes que já terminaram. A conversa do líder não entra.</div></div>`;
+  } else $("#impGasto").innerHTML = "";
+  // 3. critérios de aceite
+  $("#impCA").innerHTML = li((r.ca||[]).map(linkar), "aparecem quando o brief ficar pronto");
+  // 4. trabalhando agora
+  const ativos = Object.keys(AG).filter(k => k!=="humano" && ESTADO[k] && ESTADO[k].status==="trabalhando");
+  $("#impAgora").innerHTML = ativos.length ? ativos.map(k => `<div class="agora-lin"><span class="mini" style="background:${AG[k].cor}">${ico(k,13)}</span><b>${esc(AG[k].nome)}</b></div>`).join("")
+    : `<span class="vazio">ninguém no momento</span>`;
+}
 function cabo(de, para){
   const svg=$("#cabos"), sala=$("#sala"), a=cartaoDe[de], b=cartaoDe[para]; if(!a||!b) return;
   const r0=sala.getBoundingClientRect(), ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
@@ -326,15 +543,18 @@ function itemHTML(e){
   const ag = chave(e.agente), a = AG[ag] || {nome:ag,cor:"#888",sig:"?"};
   const [ic, verbo] = TIPO[e.ev] || ["•",""];
   let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
-            e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` : linkar(e.texto||"");
+            e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` :
+            e.ev==="link" ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a>` :
+            e.via==="painel" ? `<span class="chip">pelo painel → ${esc(AG[e.para]?.nome||e.para)}</span> ${linkar(e.texto||"")} ${ENTREGUE[e.msg_id] ? `<span class="entrega ok">✓ entregue ${hora(ENTREGUE[e.msg_id].ts)}</span>` : `<span class="entrega">⏳ na fila</span>`}` : linkar(e.texto||"");
   return `<div class="item ${e.ev}" data-ag="${ag}">
-    <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}">${a.sig}</span>
+    <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}" title="${esc(a.nome)}">${ico(ag,14)}</span>
     <div class="corpo"><span class="quem" style="color:${a.cor}">${esc(a.nome)}</span>${verbo?`<span class="tipo">${ic} ${verbo}</span>`:""}<span class="txt">${txt}</span>
     ${e.prompt?`<div class="prompt">${esc(e.prompt)}</div>`:""}</div></div>`;
 }
 let FEED_N = 0;
 function desenharFeed(){
-  const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO));
+  const lista = (REPLAY ? REPLAY.vistos : EVENTOS).filter(e => !FILTRO || chave(e.agente)===FILTRO || (e.ev==="delegacao" && e.para===FILTRO))
+    .filter(e => e.ev !== "entregue").filter(e => !RESUMO || IMPORTANTES.has(e.ev) || (e.ev==="fala" && chave(e.agente)==="lider"));
   const feed = $("#feed"); feed.innerHTML = lista.slice(-400).reverse().map(itemHTML).join("") ||
     `<p class="vazio">Nenhuma atividade ainda. Rode <code>/squad &lt;tarefa&gt;</code> no Claude Code: o que cada agente faz aparece aqui.</p>`;
   FEED_N = lista.length;
@@ -368,18 +588,24 @@ async function carregarRun(){
   const e = r.estado || {};
   $("#chModo").innerHTML = `modo <b>${esc(e.modo||"–")}</b>`;
   $("#chIter").innerHTML = `iteração <b>${esc(e.iter||"–")}</b>`;
-  CUSTO = {}; if (r.custo){ for (const a of r.custo.por_agente||[]) if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo;
+  CUSTO = {}; TOK = {}; if (r.custo){ for (const a of r.custo.por_agente||[]){ if (a.custo!=null) CUSTO[a.agente]=(CUSTO[a.agente]||0)+a.custo; TOK[a.agente]=(TOK[a.agente]||0)+tokensDe(a); }
     const orc = INFO.projeto?.orcamento; const tem = (r.custo.por_agente||[]).length;
-    $("#chCusto").innerHTML = tem ? `custo <b>US$ ${r.custo.total.toFixed(2)}</b>${orc?` de ${esc(orc)}`:""}` : `custo <b>–</b>${orc?` · orçamento ${esc(orc)}`:""}`; }
+    const tot = (r.custo.por_agente||[]).reduce((s,a)=>s+tokensDe(a),0);
+    $("#chCusto").innerHTML = tem ? `gasto <b>US$ ${brl(r.custo.total)}</b>${orc?` de US$ ${esc(orc)}`:""} · <b>${fmtTok(tot)}</b> tokens` : (orc ? `gasto <b>US$ 0</b> de US$ ${esc(orc)}` : `gasto <b>–</b>`); }
   const v = $("#chVeredito"); if (r.veredito){ v.style.display=""; v.innerHTML=`veredito <b>${esc(r.veredito)}</b>`; } else v.style.display="none";
+  ULTIMO_RUN = r; desenharResumo();
   for (const x of r.relatorios){ const cam=`.squad/runs/${RUN}/${x.arquivo}`; if (DOC_ATUAL===cam && DOC_MTIME[cam] && DOC_MTIME[cam]!==x.mtime) abrirDoc(cam, true); DOC_MTIME[cam]=x.mtime; }
 }
 async function carregarGeral(){
   INFO = await (await fetch("/api/geral")).json();
   const p = INFO.projeto || {};
+  $("#chatRetomar").checked = !!INFO.retomada?.ativa; $("#chatRetomar").disabled = !!INFO.demo;
   $("#projNome").textContent = (p.nome || INFO.raiz) + (INFO.demo ? " · demonstração" : "");
   $("#cxObjetivo").innerHTML = p.objetivo ? `<p>${esc(p.objetivo)}</p>${p.consumidores?`<p class="vazio" style="font-style:normal">Consumidores: ${esc(p.consumidores)}</p>`:""}<p><a class="doc" data-doc=".squad/project.md">abrir o perfil do projeto</a> · <a class="doc" data-doc=".squad/context/regras.md">regras de negócio</a></p>`
     : `<span class="vazio">Preencha "Objetivo do pipeline" em .squad/project.md</span>`;
+  const ext = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+  $("#links").innerHTML = (p.links||[]).filter(l => /^https?:\/\//.test(l.url))
+    .map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}">${ext}${esc(l.rotulo)}</a>`).join("");
   const sel = $("#selRun"), antes = sel.value;
   sel.innerHTML = (INFO.runs||[]).map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(r.status||"")}</option>`).join("") || `<option value="">nenhum run ainda</option>`;
   if (INFO.runs?.length){ if (!RUN) RUN = INFO.runs[0].id; else if (AUTO && INFO.runs[0].id !== RUN){ trocarRun(INFO.runs[0].id); } }
@@ -387,7 +613,7 @@ async function carregarGeral(){
   if (antes && [...sel.options].some(o=>o.value===antes)) sel.value = antes; else if (RUN) sel.value = RUN;
 }
 $("#selRun").onchange = e => { AUTO = e.target.value === (INFO.runs?.[0]?.id); trocarRun(e.target.value); };
-function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; ESTADO=novoEstado(); REPLAY=null; FILTRO=null; for(const k in cartaoDe) desenharCartao(k); desenharFeed(); carregarRun(); }
+function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; BLOQUEIOS=[]; ESTADO=novoEstado(); REPLAY=null; FILTRO=null; for(const k in cartaoDe) desenharCartao(k); desenharFeed(); carregarRun(); }
 
 /* ---------- ao vivo e replay ---------- */
 async function puxar(){
@@ -405,7 +631,7 @@ async function puxar(){
 $("#btReplay").onclick = () => {
   if (REPLAY){ pararReplay(); return; }
   if (!EVENTOS.length){ toast("Esse run ainda não tem eventos para repetir."); return; }
-  ESTADO = novoEstado(); for (const k in cartaoDe) desenharCartao(k);
+  ESTADO = novoEstado(); BLOQUEIOS=[]; for (const k in cartaoDe) desenharCartao(k);
   REPLAY = {i:0, vistos:[]}; $("#btReplay").textContent="■ Parar"; $("#btReplay").classList.add("ativo"); $("#vivo").className="vivo";
   passoReplay();
 };
@@ -418,14 +644,14 @@ function passoReplay(){
   REPLAY.t = setTimeout(passoReplay, gap/vel);
 }
 function pararReplay(){ if (!REPLAY) return; clearTimeout(REPLAY.t); REPLAY=null; $("#btReplay").textContent="▶ Replay"; $("#btReplay").classList.remove("ativo");
-  ESTADO=novoEstado(); for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
+  ESTADO=novoEstado(); BLOQUEIOS=[]; for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
 
 /* ---------- documentos ---------- */
 async function abrirDocs(caminho){
   $("#gaveta").classList.add("aberta");
   const grupos = await (await fetch("/api/docs")).json();
   $("#arvore").innerHTML = grupos.map(g => `<h3>${esc(g.titulo)}</h3>` + g.itens.map(i => { const ag = i.caminho.startsWith("@agentes/") ? AG[i.nome] : null;
-    return `<a data-abrir="${esc(i.caminho)}" title="${esc(i.caminho)}">${ag ? `<span class="mini" style="display:inline-grid;width:18px;height:18px;margin-right:6px;background:${ag.cor};font-size:8px;border-radius:5px;color:#0b1020;place-items:center;font-weight:800">${ag.sig}</span>${esc(ag.nome)}` : esc(i.nome)}</a>`; }).join("")).join("");
+    return `<a data-abrir="${esc(i.caminho)}" title="${esc(i.caminho)}">${ag ? `<span class="mini" style="display:inline-grid;width:18px;height:18px;margin-right:6px;background:${ag.cor};font-size:8px;border-radius:5px;color:#0b1020;place-items:center;font-weight:800">${ico(i.nome,12)}</span>${esc(ag.nome)}` : esc(i.nome)}</a>`; }).join("")).join("");
   $("#arvore").onclick = ev => { const a = ev.target.closest("[data-abrir]"); if (a) abrirDoc(a.dataset.abrir); };
   if (caminho) abrirDoc(caminho); else if (DOC_ATUAL) abrirDoc(DOC_ATUAL);
 }
@@ -478,11 +704,11 @@ function markdown(src){
 
 /* ---------- partida ---------- */
 (async function(){
-  ESTADO = novoEstado(); montarSala(); montarEtapas([]);
+  ESTADO = novoEstado(); montarSala(); montarEtapas([]); aplicarModo(); montarChat();
   await carregarGeral(); await carregarRun(); await puxar();
   setInterval(puxar, 1000);
   setInterval(async () => { await carregarGeral(); await carregarRun(); }, 4000);
-  setInterval(() => { for (const k in cartaoDe) desenharCartao(k); }, 5000);
+  setInterval(() => { for (const k in cartaoDe) desenharCartao(k); dicaChat(); }, 5000); dicaChat();
 })();
 </script>
 </body>

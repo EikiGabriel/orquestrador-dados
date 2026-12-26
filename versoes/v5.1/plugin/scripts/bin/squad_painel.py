@@ -6,7 +6,10 @@ Uso (na raiz do projeto, num terminal à parte):
   python3 .squad/bin/squad_painel.py --porta 9000
   python3 .squad/bin/squad_painel.py --demo       simula um run do desafio do repasse (sem squad, sem custo)
 
-O painel só lê arquivos do projeto (.squad/ e docs/squad/) e só escuta em 127.0.0.1.
+O painel lê arquivos do projeto (.squad/ e docs/squad/) e só escuta em 127.0.0.1.
+O chat grava mensagens em .squad/painel/mensagens.jsonl (o hook squad_mensagens.py entrega).
+Se o líder estiver parado, o painel retoma a sessão dele (claude -p --resume) para ler a
+mensagem; desligue com --sem-retomar ou na caixinha do chat. Envio só com o token da página.
 Os eventos vêm do hook squad_atividade (.squad/painel/atividade.jsonl); os documentos, de
 .squad/runs/<run>/, .squad/context/, .squad/project.md e dos prompts dos agentes.
 Segredos e CPF/e-mail são mascarados de novo antes de ir para o navegador.
@@ -16,8 +19,14 @@ import glob
 import json
 import os
 import re
+import secrets
+import shutil
+import subprocess
 import sys
 import threading
+import time
+import uuid
+from datetime import datetime, timezone
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -106,6 +115,18 @@ def runs():
     return sorted(lista, key=lambda r: r["id"], reverse=True)
 
 
+LINK_RE = re.compile(r"^\s*[-*]\s*([^:<>\n]{1,40}):\s*(https?://\S+)\s*$", re.M)
+
+
+def links_ambiente(texto):
+    """Linhas '- Rótulo: https://...' da seção '## Links do ambiente' do project.md."""
+    m = re.search(r"^##\s*Links do ambiente.*?$(.*?)(?=^##\s|\Z)", texto, re.M | re.S)
+    if not m:
+        return []
+    corpo = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    return [{"rotulo": r.strip(), "url": u} for r, u in LINK_RE.findall(corpo)][:12]
+
+
 def projeto():
     texto = ler(os.path.join(ROOT, ".squad", "project.md"))
     campos = {}
@@ -115,6 +136,7 @@ def projeto():
         m = re.search(rx, texto)
         if m and "<PREENCHER" not in m.group(1):
             campos[k] = mascarar(m.group(1).strip())
+    campos["links"] = links_ambiente(texto)
     return campos
 
 
@@ -297,6 +319,119 @@ def agentes_info():
     return out
 
 
+# ---------------------------------------------------------------- mensagens ----
+TOKEN = secrets.token_urlsafe(24)
+MAX_MSG = 4000
+
+
+def agora_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def anexar(rel, obj):
+    p = os.path.join(ROOT, ".squad", "painel", rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(obj, ensure_ascii=False) + "\n")
+
+
+def nova_mensagem(para, texto):
+    """Grava a mensagem do chat; o hook squad_mensagens.py entrega ao agente."""
+    para = para if para in AGENTES_VALIDOS else "lider"
+    m = {"id": uuid.uuid4().hex[:12], "ts": agora_iso(), "para": para, "texto": texto}
+    anexar("mensagens.jsonl", m)
+    run = (runs() or [{}])[0].get("id")
+    anexar("atividade.jsonl", {"ts": m["ts"], "run": run, "agente": "humano", "ev": "humano", "via": "painel",
+                               "para": para, "msg_id": m["id"], "texto": texto})
+    if DEMO["ativo"]:
+        threading.Thread(target=entrega_demo, args=(m, run), daemon=True).start()
+    else:
+        threading.Thread(target=talvez_retomar, daemon=True).start()
+    return m
+
+
+# ------------------------------------------------- retomar o líder parado ----
+RETOMADA = {"ativa": True, "rodando": False, "permissao": "auto", "modelo": None, "trava": threading.Lock()}
+PROMPT_RETOMADA = ("[painel] O humano mandou uma mensagem pelo painel do squad; ela vem junto, no contexto. "
+                   "Leia e siga o protocolo do squad a partir dela.")
+ESPERA_RETOMADA_S = 5
+
+
+def claude_bin():
+    return shutil.which("claude")
+
+
+def estado_lider():
+    """(parado, sessao): parado quando o último evento do líder é 'aguardando' (o Stop da vez dele)."""
+    p = os.path.join(ROOT, ".squad", "painel", "atividade.jsonl")
+    ultimo, sessao = None, None
+    try:
+        with open(p, "rb") as fh:
+            fh.seek(max(0, os.path.getsize(p) - 1_000_000))
+            linhas = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False, None
+    for linha in linhas:
+        try:
+            e = json.loads(linha)
+        except ValueError:
+            continue
+        if e.get("agente") == "lider":
+            ultimo = e.get("ev")
+            sessao = e.get("sessao") or sessao
+    return ultimo == "aguardando", sessao
+
+
+def pendentes():
+    pasta = os.path.join(ROOT, ".squad", "painel")
+    return [m for m in jsonl(os.path.join(pasta, "mensagens.jsonl"))
+            if m.get("id") and not os.path.exists(os.path.join(pasta, "entregues", m["id"]))]
+
+
+def talvez_retomar():
+    """Se a mensagem não foi entregue em alguns segundos e o líder está parado, retoma a sessão dele.
+    A mensagem chega pelo hook squad_mensagens.py (UserPromptSubmit), então nunca é entregue duas vezes."""
+    time.sleep(ESPERA_RETOMADA_S)
+    if not RETOMADA["ativa"] or not RETOMADA["trava"].acquire(blocking=False):
+        return
+    try:
+        while RETOMADA["ativa"] and pendentes():
+            antes = {m["id"] for m in pendentes()}
+            parado, sessao = estado_lider()
+            exe = claude_bin()
+            if not (parado and sessao and exe):
+                return
+            RETOMADA["rodando"] = True
+            cmd = [exe, "-p", PROMPT_RETOMADA, "--resume", sessao, "--permission-mode", RETOMADA["permissao"],
+                   "--output-format", "json"] + (["--model", RETOMADA["modelo"]] if RETOMADA["modelo"] else [])
+            with open(os.path.join(ROOT, ".squad", "painel", "retomadas.log"), "a", encoding="utf-8") as log:
+                log.write(f"\n=== {agora_iso()} retomando a sessão {sessao}\n")
+                log.flush()
+                subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                log.write(f"=== {agora_iso()} fim da retomada\n")
+            if antes <= {m["id"] for m in pendentes()}:  # falhou sem entregar nada: não insiste em laço
+                return
+    finally:
+        RETOMADA["rodando"] = False
+        RETOMADA["trava"].release()
+
+
+def entrega_demo(m, run):
+    """No demo não há Claude: simula a entrega e uma resposta curta do líder."""
+    time.sleep(2)
+    os.makedirs(os.path.join(ROOT, ".squad", "painel", "entregues"), exist_ok=True)
+    open(os.path.join(ROOT, ".squad", "painel", "entregues", m["id"]), "w").close()
+    anexar("atividade.jsonl", {"ts": agora_iso(), "run": run, "agente": m["para"], "ev": "entregue", "msg_id": m["id"],
+                               "texto": "recebeu a mensagem do painel"})
+    time.sleep(1.5)
+    anexar("atividade.jsonl", {"ts": agora_iso(), "run": run, "agente": m["para"], "ev": "fala",
+                               "texto": f"(demo) Recebi pelo painel: \u201c{m['texto'][:140]}\u201d. Num run de verdade, eu leria e seguiria a partir daqui."})
+
+
+AGENTES_VALIDOS = {"lider", "regras-negocio", "perfilador-dados", "explorador-impacto", "eng-dados", "eng-infra",
+                   "eng-orquestracao", "seguranca", "testador-adversarial", "revisor", "documentador"}
+
+
 # ------------------------------------------------------------------ servidor ----
 class Painel(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -318,10 +453,13 @@ class Painel(BaseHTTPRequestHandler):
             if u.path == "/favicon.ico":
                 return self.enviar(b"", "image/x-icon", 204)
             if u.path in ("/", "/index.html"):
-                return self.enviar(ler(os.path.join(AQUI, "squad_painel.html")), "text/html; charset=utf-8")
+                return self.enviar(ler(os.path.join(AQUI, "squad_painel.html")).replace("__SQUAD_TOKEN__", TOKEN),
+                                   "text/html; charset=utf-8")
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
-                                               "raiz": os.path.basename(ROOT), "demo": DEMO["ativo"]}, ensure_ascii=False))
+                                               "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"],
+                                               "retomada": {"ativa": RETOMADA["ativa"], "rodando": RETOMADA["rodando"],
+                                                            "disponivel": bool(claude_bin())}}, ensure_ascii=False))
             if u.path == "/api/run":
                 return self.enviar(json.dumps(estado_run(q.get("id", "")), ensure_ascii=False))
             if u.path == "/api/eventos":
@@ -338,6 +476,29 @@ class Painel(BaseHTTPRequestHandler):
         self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
 
 
+    def do_POST(self):
+        u = urlparse(self.path)
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost") or self.headers.get("X-Squad-Token") != TOKEN:
+            return self.enviar(json.dumps({"erro": "não autorizado"}), codigo=403)
+        if u.path not in ("/api/mensagem", "/api/retomada"):
+            return self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 64_000)
+            corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            texto = str(corpo.get("texto") or "").strip()[:MAX_MSG]
+        except (ValueError, UnicodeDecodeError):
+            return self.enviar(json.dumps({"erro": "corpo inválido"}), codigo=400)
+        if u.path == "/api/retomada":
+            RETOMADA["ativa"] = bool(corpo.get("ativa"))
+            if RETOMADA["ativa"]:
+                threading.Thread(target=talvez_retomar, daemon=True).start()
+            return self.enviar(json.dumps({"ativa": RETOMADA["ativa"]}))
+        if not texto:
+            return self.enviar(json.dumps({"erro": "mensagem vazia"}), codigo=400)
+        return self.enviar(json.dumps(nova_mensagem(str(corpo.get("para") or "lider"), texto), ensure_ascii=False))
+
+
 DEMO = {"ativo": False}
 
 
@@ -349,7 +510,13 @@ def main():
     ap.add_argument("--demo", action="store_true", help="simula um run do desafio do repasse num diretório temporário")
     ap.add_argument("--velocidade", type=float, default=1.0, help="no --demo: 2 = duas vezes mais rápido")
     ap.add_argument("--sem-navegador", action="store_true")
+    ap.add_argument("--sem-retomar", action="store_true",
+                    help="não retomar sozinho a sessão do líder parado quando chega mensagem pelo chat")
+    ap.add_argument("--permissao", default="auto",
+                    help="modo de permissão da retomada (claude -p --permission-mode); padrão: auto")
+    ap.add_argument("--modelo", help="modelo da retomada (padrão: o do Claude Code)")
     a = ap.parse_args()
+    RETOMADA.update(ativa=not a.sem_retomar, permissao=a.permissao, modelo=a.modelo)
     if a.demo:
         import squad_painel_demo
         ROOT = squad_painel_demo.preparar()

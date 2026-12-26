@@ -60,6 +60,13 @@ Cada agente roda os gates da sua área. `obrigatório = sim` reprova a iteraçã
 - Só ticket ALTA/CRÍTICA reabre iteração; MÉDIA/BAIXA vão para o backlog do run.
 - Fora de escopo para agentes: deploy, apply, mudanças em prod, rotação de credenciais.
 
+## Links do ambiente
+<!-- Viram botões no topo do painel (python3 .squad/bin/squad_painel.py). Uma linha por link: "- Rótulo: https://...".
+Ex.: Airflow, Cloud Composer, Databricks, console da nuvem, repositório, BI. Só http(s).
+O painel também captura links de execução que os comandos imprimirem, mas só destes hosts. -->
+- Airflow: <PREENCHER ou apague a linha>
+- Databricks: <PREENCHER ou apague a linha>
+
 ## Orquestração
 - orquestrador: <PREENCHER: airflow | composer | mwaa | dagster | prefect | step-functions | databricks-workflows | dbt-cloud | cron | ci-agendado | manual | nenhum>
 - modo_eng_orquestracao: <PREENCHER: COMPLETO se houver orquestrador de verdade (o eng-orquestracao constrói DAGs quando a tarefa toca agendamento); LEVE para cron/CI/manual/nenhum (o agente não entra; a varredura e a segurança cobrem)>

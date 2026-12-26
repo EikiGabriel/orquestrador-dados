@@ -179,6 +179,12 @@ body.resumo .grupo .cartoes{grid-template-columns:repeat(auto-fill,minmax(220px,
 .agora-lin{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
 .agora-lin .mini{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:9px;font-weight:800;color:#0b1020}
 body.resumo #chModo{display:none}
+.gasto-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gasto-nums b{display:block;font-size:20px;line-height:1.2;white-space:nowrap}
+.gasto-nums small,.gasto-ag small{display:block;color:var(--fraco);font-size:11.5px;white-space:nowrap}
+.gasto-ag{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.gasto-ag .mini{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;color:#0b1020}
+.gasto-ag .vl{text-align:right;white-space:nowrap}
 .barra{height:6px;border-radius:999px;background:var(--painel2);margin-top:6px;overflow:hidden}
 .barra i{display:block;height:100%;border-radius:999px}
 header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
@@ -419,10 +425,10 @@ function desenharResumo(){
     const pct = orc ? Math.min(100, 100*cu.total/orc) : 0, cor = pct>=100 ? "var(--erro, #f85149)" : pct>=80 ? "#d29922" : "var(--ok)";
     const top = Object.entries(CUSTO).sort((a,b)=>b[1]-a[1]).slice(0,3);
     $("#impGasto").innerHTML = `<div class="importa"><h3>Gasto deste run</h3>
-      <div style="font-size:20px;font-weight:700">US$ ${brl(cu.total)}${orc?` <span class="vazio" style="font-size:13px;font-style:normal;font-weight:400">de US$ ${brl(orc)}</span>`:""}</div>
+      <div class="gasto-nums"><div><b>US$ ${brl(cu.total)}</b><small>${orc?`de US$ ${brl(orc)}`:"em dólar"}</small></div><div><b>${fmtTok(tot)}</b><small>tokens</small></div></div>
       ${orc?`<div class="barra"><i style="width:${pct}%;background:${cor}"></i></div>`:""}
-      <div style="margin-top:6px"><b>${fmtTok(tot)}</b> tokens <span class="vazio" style="font-style:normal">(${fmtTok(cache)} relidos do cache · ${fmtTok(out)} escritos pelos agentes)</span></div>
-      ${top.length?`<div style="margin-top:6px">${top.map(([k,v]) => `<div class="agora-lin"><span class="mini" style="background:${AG[k]?.cor||"#888"}">${ico(k,13)}</span>${esc(AG[k]?.nome||k)}<span class="espaco"></span><b>US$ ${brl(v)}</b></div>`).join("")}</div>`:""}
+      <div class="vazio" style="margin-top:6px;font-style:normal;font-size:12px">${fmtTok(cache)} relidos do cache · ${fmtTok(out)} escritos</div>
+      ${top.length?`<div style="margin-top:8px">${top.map(([k,v]) => `<div class="gasto-ag"><span class="mini" style="background:${AG[k]?.cor||"#888"}">${ico(k,13)}</span><span class="nm">${esc(AG[k]?.nome||k)}</span><span class="vl"><b>US$ ${brl(v)}</b><small>${fmtTok(TOK[k]||0)} tokens</small></span></div>`).join("")}</div>`:""}
       <div class="vazio" style="margin-top:6px;font-size:11.5px">Conta os agentes que já terminaram. A conversa do líder não entra.</div></div>`;
   } else $("#impGasto").innerHTML = "";
   // 3. critérios de aceite

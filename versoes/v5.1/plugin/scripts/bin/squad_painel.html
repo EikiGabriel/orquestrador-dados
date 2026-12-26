@@ -155,16 +155,17 @@ a.doc:hover{text-decoration:underline}
 .so-resumo{display:none}
 body.resumo .so-resumo{display:block}
 body.resumo .so-completo{display:none}
-body.resumo .cartao.ocioso,body.resumo .cartao.chamado{display:none}
-body.resumo .grupo:not(:has(.cartao.trabalhando,.cartao.aguardando,.cartao.concluido)){display:none}
 body.resumo .cartao{min-height:0;opacity:1}
 body.resumo .cartao.concluido{opacity:.55}
 body.resumo .cartao .papel,body.resumo .cartao .missao,body.resumo .cartao .rodape,body.resumo .cartao .modelo{display:none!important}
 body.resumo .cartao .fala{-webkit-line-clamp:2}
 body.resumo #filtros{display:none}
-body.resumo .cartao.concluido .agora,body.resumo .cartao.concluido .fala{display:none!important}
-body.resumo .cartao.concluido{padding:6px 10px}
-body.resumo .cartao.concluido .avatar{width:26px;height:26px;font-size:10px}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado) :is(.agora,.fala){display:none!important}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado){padding:6px 10px}
+body.resumo .cartao:is(.concluido,.ocioso,.chamado) .avatar{width:26px;height:26px}
+body.resumo .cartao.ocioso{opacity:.35}
+body.resumo .cartoes{align-items:start}
+body.resumo .cartao.chamado{opacity:.8;border-style:dashed}
 body.resumo .grupo .cartoes{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .importa{border-radius:var(--raio);padding:10px 12px;margin-bottom:12px;border:1px solid var(--borda);background:var(--painel)}
 .importa h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--fraco)}
@@ -188,7 +189,7 @@ body.resumo #chModo{display:none}
 .barra{height:6px;border-radius:999px;background:var(--painel2);margin-top:6px;overflow:hidden}
 .barra i{display:block;height:100%;border-radius:999px}
 header .btn,header .vivo,header .marca{white-space:nowrap} header select#selRun{min-width:120px;flex:0 1 360px}
-body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-child(2){min-width:0} body.resumo .cartao .nome{line-height:1.2} body.resumo .cartao .estado{font-size:10.5px;padding:1px 7px}
 .marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
@@ -366,7 +367,7 @@ function aplicar(e, animar){
 function pulsar(ag, animar){ const c=cartaoDe[ag]; if(!c||!animar) return; c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
 
 function rel(ts){ if(!ts) return ""; const s=Math.max(0,(Date.now()-Date.parse(ts))/1000); if (REPLAY) return ""; return s<60?`há ${s|0}s`:s<3600?`há ${(s/60)|0} min`:`há ${(s/3600)|0} h`; }
-const ROTULO = {ocioso:"ocioso",chamado:"chamado",trabalhando:"trabalhando",concluido:"concluído",aguardando:"esperando você"};
+const ROTULO = {ocioso:"não entrou",chamado:"na fila",trabalhando:"trabalhando",concluido:"concluído",aguardando:"esperando você"};
 function desenharCartao(ag){
   const c = cartaoDe[ag]; const s = ESTADO[ag]; if (!c||!s) return;
   let st = s.status;

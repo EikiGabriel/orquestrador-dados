@@ -1,0 +1,21 @@
+bundle:
+  name: entregas-transportadoras
+
+include:
+  - resources/*.yml
+
+variables:
+  catalogo:
+    description: Catálogo do Unity Catalog
+    default: workspace
+  warehouse_id:
+    description: SQL warehouse do painel e dos testes
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/entregas-transportadoras
+      file_path: ${workspace.root_path}/projeto

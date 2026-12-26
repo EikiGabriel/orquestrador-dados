@@ -1,0 +1,5 @@
+transportadora_id;vigencia_inicio;vigencia_fim;multa_pct_dia;teto_pct
+T01;01/01/2026;15/11/2026;2,0;20,0
+T01;16/11/2026;;3,0;15,0
+T02;01/03/2026;;2,0;10,0
+T03;01/06/2026;20/11/2026;5,0;50,0

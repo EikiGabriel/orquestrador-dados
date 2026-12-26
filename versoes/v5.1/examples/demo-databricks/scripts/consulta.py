@@ -3,21 +3,39 @@
 
   echo "SELECT 1" | python3 scripts/consulta.py
 
-Usa DATABRICKS_HOST e DATABRICKS_TOKEN. DATABRICKS_WAREHOUSE_ID é opcional (padrão: o primeiro warehouse).
+Usa DATABRICKS_HOST e, se existir, DATABRICKS_TOKEN; sem token, usa o login feito com
+`databricks auth login`. DATABRICKS_WAREHOUSE_ID é opcional (padrão: o primeiro warehouse).
 """
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 
 
+_token = None
+
+
+def token():
+    global _token
+    _token = _token or os.environ.get("DATABRICKS_TOKEN")
+    if not _token:
+        cli = shutil.which("databricks")
+        r = cli and subprocess.run([cli, "auth", "token", "--host", os.environ["DATABRICKS_HOST"]], capture_output=True, text=True)
+        if not r or r.returncode:
+            raise RuntimeError("defina DATABRICKS_TOKEN ou rode: databricks auth login --host <endereço>")
+        _token = json.loads(r.stdout)["access_token"]
+    return _token
+
+
 def api(metodo, caminho, corpo=None):
     host = os.environ["DATABRICKS_HOST"].rstrip("/")
     req = urllib.request.Request(host + caminho, method=metodo,
                                  data=json.dumps(corpo).encode() if corpo is not None else None,
-                                 headers={"Authorization": f"Bearer {os.environ['DATABRICKS_TOKEN']}",
+                                 headers={"Authorization": f"Bearer {token()}",
                                           "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=90) as r:

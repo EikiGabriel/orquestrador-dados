@@ -11,9 +11,10 @@ Pipeline de entregas no Databricks (Unity Catalog, só serverless): ingere pedid
 | `dados/landing/` | arquivos de origem, copiados para o volume `entregas_bronze.landing` |
 
 ## Rodar
-O endereço e o token do workspace vêm de `DATABRICKS_HOST` e `DATABRICKS_TOKEN`.
+Defina `DATABRICKS_HOST` com o endereço do workspace. A autenticação é o login pelo navegador (`databricks auth login`) ou a variável `DATABRICKS_TOKEN`.
 
 ```
+databricks auth login --host <endereço do workspace>
 databricks bundle validate
 databricks bundle deploy
 databricks bundle run entregas_diario

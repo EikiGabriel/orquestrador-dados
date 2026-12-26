@@ -19,7 +19,7 @@
 ## Ambientes
 | Ambiente | Como apontar para ele | Agentes podem executar? |
 |----------|-----------------------|-------------------------|
-| dev | target `dev` do bundle; `DATABRICKS_HOST` e `DATABRICKS_TOKEN` no ambiente | **Sim**, só nos schemas `entregas_*` e na pasta do bundle |
+| dev | target `dev` do bundle; `DATABRICKS_HOST` no ambiente e login com `databricks auth login` (ou `DATABRICKS_TOKEN`) | **Sim**, só nos schemas `entregas_*` e na pasta do bundle |
 | prod | não existe | **Nunca** |
 
 ## Links do ambiente

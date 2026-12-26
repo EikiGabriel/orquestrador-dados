@@ -396,6 +396,7 @@ def talvez_retomar():
         return
     try:
         while RETOMADA["ativa"] and pendentes():
+            antes = {m["id"] for m in pendentes()}
             parado, sessao = estado_lider()
             exe = claude_bin()
             if not (parado and sessao and exe):
@@ -408,6 +409,8 @@ def talvez_retomar():
                 log.flush()
                 subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
                 log.write(f"=== {agora_iso()} fim da retomada\n")
+            if antes <= {m["id"] for m in pendentes()}:  # falhou sem entregar nada: não insiste em laço
+                return
     finally:
         RETOMADA["rodando"] = False
         RETOMADA["trava"].release()

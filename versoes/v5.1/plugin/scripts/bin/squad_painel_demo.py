@@ -20,6 +20,11 @@ PROJECT_MD = """# Perfil do projeto (.squad/project.md)
 - Consumidores dos dados: painel de sellers do BI, exportação mensal do Financeiro, parceiro PagaFácil (externo)
 - Fuso de negócio: America/Sao_Paulo
 
+## Links do ambiente
+- Airflow: http://localhost:8080/dags/repasse_diario/grid
+- Databricks: https://exemplo.cloud.databricks.com/jobs
+- Repositório: https://github.com/exemplo/marketplace
+
 ## Orçamento do squad
 - orcamento_run_usd: 40
 - max_iteracoes: 2

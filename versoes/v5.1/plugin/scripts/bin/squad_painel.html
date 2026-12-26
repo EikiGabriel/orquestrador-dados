@@ -200,6 +200,9 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
 .chat-rod .vazio{flex:1;font-size:11.5px}
 .entrega{display:inline-block;margin-left:6px;font-size:11px;color:var(--fraco)}
 .entrega.ok{color:var(--ok)}
+.links{display:inline-flex;gap:6px;flex-wrap:wrap}
+.links a{color:var(--texto);display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12.5px;padding:4px 10px}
+.links a svg{opacity:.8}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -212,6 +215,7 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
     <span class="chip" id="chIter">iteração <b>–</b></span>
     <span class="chip" id="chCusto">custo <b>–</b></span>
     <span class="chip" id="chVeredito" style="display:none"></span>
+    <span class="links" id="links"></span>
     <span class="espaco"></span>
     <span class="vivo" id="vivo"><i></i><span>ao vivo</span></span>
     <button class="btn" id="btReplay" title="Repetir o run do começo">▶ Replay</button>
@@ -559,6 +563,9 @@ async function carregarGeral(){
   $("#projNome").textContent = (p.nome || INFO.raiz) + (INFO.demo ? " · demonstração" : "");
   $("#cxObjetivo").innerHTML = p.objetivo ? `<p>${esc(p.objetivo)}</p>${p.consumidores?`<p class="vazio" style="font-style:normal">Consumidores: ${esc(p.consumidores)}</p>`:""}<p><a class="doc" data-doc=".squad/project.md">abrir o perfil do projeto</a> · <a class="doc" data-doc=".squad/context/regras.md">regras de negócio</a></p>`
     : `<span class="vazio">Preencha "Objetivo do pipeline" em .squad/project.md</span>`;
+  const ext = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+  $("#links").innerHTML = (p.links||[]).filter(l => /^https?:\/\//.test(l.url))
+    .map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}">${ext}${esc(l.rotulo)}</a>`).join("");
   const sel = $("#selRun"), antes = sel.value;
   sel.innerHTML = (INFO.runs||[]).map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(r.status||"")}</option>`).join("") || `<option value="">nenhum run ainda</option>`;
   if (INFO.runs?.length){ if (!RUN) RUN = INFO.runs[0].id; else if (AUTO && INFO.runs[0].id !== RUN){ trocarRun(INFO.runs[0].id); } }

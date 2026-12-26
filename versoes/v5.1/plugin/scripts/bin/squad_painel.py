@@ -110,6 +110,18 @@ def runs():
     return sorted(lista, key=lambda r: r["id"], reverse=True)
 
 
+LINK_RE = re.compile(r"^\s*[-*]\s*([^:<>\n]{1,40}):\s*(https?://\S+)\s*$", re.M)
+
+
+def links_ambiente(texto):
+    """Linhas '- Rótulo: https://...' da seção '## Links do ambiente' do project.md."""
+    m = re.search(r"^##\s*Links do ambiente.*?$(.*?)(?=^##\s|\Z)", texto, re.M | re.S)
+    if not m:
+        return []
+    corpo = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    return [{"rotulo": r.strip(), "url": u} for r, u in LINK_RE.findall(corpo)][:12]
+
+
 def projeto():
     texto = ler(os.path.join(ROOT, ".squad", "project.md"))
     campos = {}
@@ -119,6 +131,7 @@ def projeto():
         m = re.search(rx, texto)
         if m and "<PREENCHER" not in m.group(1):
             campos[k] = mascarar(m.group(1).strip())
+    campos["links"] = links_ambiente(texto)
     return campos
 
 

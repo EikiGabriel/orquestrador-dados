@@ -213,3 +213,13 @@ plugin/
 eval/                           run_eval.py, avaliar_repasse.py, fixtures/
 examples/                       demo-pipeline/ (mesmos problemas da v1/v2), demo-dificil/, demo-repasse/ (ambiguidade + todos os agentes), gabaritos e respostas
 ```
+
+## Desafio Databricks com o painel ao vivo
+Prepara `examples/demo-databricks` numa pasta isolada, sem o gabarito, e abre o squad com o painel:
+
+```
+databricks auth login --host https://<workspace>.cloud.databricks.com --profile DEFAULT
+python scripts/rodar_desafio_databricks.py --host https://<workspace>.cloud.databricks.com
+```
+
+Só nessa pasta, os agentes podem rodar `databricks bundle deploy` e `bundle run` sem pedir. Apagar, compartilhar e mexer em segredo continuam bloqueados.

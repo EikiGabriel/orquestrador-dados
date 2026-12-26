@@ -30,11 +30,10 @@
 |------|---------|------|-------------|
 | infra.validate | databricks bundle validate | eng-infra | sim |
 | data.build | databricks bundle deploy && databricks bundle run entregas_diario | eng-dados | sim |
-| data.test | databricks bundle run entregas_diario --only testar | eng-dados | sim |
+| data.test | python3 scripts/testar.py | eng-dados | sim |
 | data.export | databricks bundle run exportacao_financeiro | eng-dados | sim |
 | data.query | python3 scripts/consulta.py | script de entrega | sim (M/G) |
-| adv.exec_sql | python3 scripts/consulta.py | script adversarial | sim (M/G) |
-| data.test.adv | databricks bundle run entregas_diario --only testar | script adversarial | sim (M/G) |
+| data.test.adv | python3 scripts/testar.py adversarial | script adversarial | sim (M/G) |
 | orq.validate | databricks bundle validate | eng-orquestracao | sim |
 
 ## Convenções
@@ -42,6 +41,7 @@
 - Tipos: dinheiro em DECIMAL, nunca DOUBLE; timestamps em UTC na silver
 - Fuso de negócio: America/Sao_Paulo
 - Testes: um arquivo testes/assert_<o_que_garante>.sql por regra, com `${catalogo}`, que deve retornar 0 linhas
+- No contrato do plano, cite as tabelas com o schema: `entregas_gold.<tabela>`
 
 ## Limites do squad
 - max_iteracoes: 2
@@ -61,6 +61,7 @@
 
 ## Testes adversariais
 - pasta_testes_adversariais: testes/adversarial/
+- Mutações automáticas desligadas (sem o gate adv.exec_sql): cada uma exigiria refazer o build e gastaria a cota diária.
 
 ## Documentação
 - pasta_docs: docs/squad/

@@ -37,7 +37,7 @@ def rel(root, caminho):
         return ""
     try:
         r = os.path.relpath(caminho, root)
-        return caminho if r.startswith("..") else r
+        return caminho if r.startswith("..") else r.replace(os.sep, "/")
     except ValueError:
         return caminho
 

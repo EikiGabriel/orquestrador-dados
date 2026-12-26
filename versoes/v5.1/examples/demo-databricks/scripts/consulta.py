@@ -5,6 +5,7 @@
 
 Usa DATABRICKS_HOST e, se existir, DATABRICKS_TOKEN; sem token, usa o login feito com
 `databricks auth login`. DATABRICKS_WAREHOUSE_ID é opcional (padrão: o primeiro warehouse).
+Cite as tabelas com o schema (entregas_gold.fct_entregas_diarias).
 """
 import json
 import os
@@ -23,8 +24,9 @@ def token():
     global _token
     _token = _token or os.environ.get("DATABRICKS_TOKEN")
     if not _token:
-        cli = shutil.which("databricks")
-        r = cli and subprocess.run([cli, "auth", "token", "--host", os.environ["DATABRICKS_HOST"]], capture_output=True, text=True)
+        cli, perfil = shutil.which("databricks"), os.environ.get("DATABRICKS_CONFIG_PROFILE")
+        onde = ["--profile", perfil] if perfil else ["--host", os.environ["DATABRICKS_HOST"]]
+        r = cli and subprocess.run([cli, "auth", "token"] + onde, capture_output=True, text=True)
         if not r or r.returncode:
             raise RuntimeError("defina DATABRICKS_TOKEN ou rode: databricks auth login --host <endereço>")
         _token = json.loads(r.stdout)["access_token"]
@@ -46,7 +48,8 @@ def api(metodo, caminho, corpo=None):
 
 def consultar(sql):
     wh = os.environ.get("DATABRICKS_WAREHOUSE_ID") or api("GET", "/api/2.0/sql/warehouses")["warehouses"][0]["id"]
-    r = api("POST", "/api/2.0/sql/statements", {"warehouse_id": wh, "statement": sql, "wait_timeout": "50s"})
+    r = api("POST", "/api/2.0/sql/statements", {"warehouse_id": wh, "statement": sql, "wait_timeout": "50s",
+                                                       "catalog": os.environ.get("CATALOGO", "workspace")})
     limite = time.time() + 300
     while r["status"]["state"] in ("PENDING", "RUNNING"):
         if time.time() > limite:

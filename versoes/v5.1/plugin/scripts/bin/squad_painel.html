@@ -193,7 +193,9 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
 .marca small{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .chat{position:sticky;bottom:-14px;margin:10px -14px -14px;padding:10px 14px 14px;background:var(--painel);border-top:1px solid var(--borda)}
 .chat-cab{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fraco);margin-bottom:6px}
-.chat select{padding:3px 6px;font-size:12.5px}
+.chat-cab{white-space:nowrap}
+.chat select{padding:3px 6px;font-size:12.5px;min-width:0;max-width:170px}
+.retomar{margin-left:auto;display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .chat textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:44px;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
 .chat textarea:focus{outline:none;border-color:var(--acento)}
 .chat-rod{display:flex;align-items:center;gap:8px;margin-top:6px}
@@ -263,7 +265,8 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
       <div class="filtros" id="filtros"></div>
       <div class="feed" id="feed"></div>
       <form class="chat" id="chat" autocomplete="off">
-        <div class="chat-cab">Falar com <select id="chatPara"></select></div>
+        <div class="chat-cab">Falar com <select id="chatPara"></select>
+          <label class="retomar" title="Se o líder estiver parado esperando, o painel retoma a sessão dele (claude -p --resume) para ler a sua mensagem. Gasta tokens."><input type="checkbox" id="chatRetomar"> retomar o líder parado</label></div>
         <textarea id="chatTxt" rows="2" maxlength="4000" placeholder="Escreva uma ordem ou pergunta para o squad… (Ctrl+Enter envia)"></textarea>
         <div class="chat-rod"><span class="vazio" id="chatDica"></span><button class="btn ativo" type="submit">Enviar</button></div>
       </form>
@@ -318,7 +321,7 @@ const ico = (k, px) => ICONE[k] ? `<svg viewBox="0 0 24 24" width="${px}" height
 const GRUPOS = [["comando","Comando"],["entender","Entender"],["construir","Construir"],["auditar","Auditar"],["fechar","Fechar"]];
 const ETAPAS = [["inicio","Início"],["entender","Entender"],["plano","Plano"],["build","Build"],["auditoria","Auditorias"],["revisao","Revisão"],["fim","Encerramento"]];
 const TIPO = {fala:["💭","diz"],raciocinio:["🧠","pensa"],ferramenta:["•",""],delegacao:["➡️","chama"],inicio_agente:["▶","entrou"],
-  fim_agente:["✅","entregou"],link:["↗","execução"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
+  fim_agente:["✅","entregou"],link:["↗","execução"],retomada:["▶","retomado"],humano:["🙋","escreveu"],aguardando:["⏸","aguarda"],bloqueio:["⛔","bloqueado"]};
 const CAT = {ler:"📖",escrever:"✍️",executar:"⚙️",script:"🧮",pesquisar:"🔎",delegar:"➡️",outro:"•"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -384,6 +387,8 @@ function aplicar(e, animar){
     if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
   } else if (e.ev==="bloqueio"){
     s.agora="⛔ "+e.texto;
+  } else if (e.ev==="retomada"){
+    s.status="trabalhando"; s.agora="▶ retomado pelo painel"; if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
   } else if (e.ev==="link"){
     s.execucao = e.url;
   }
@@ -435,9 +440,13 @@ function montarChat(){
 function dicaChat(){
   const para = $("#chatPara").value, L = ESTADO.lider || {}, s = ESTADO[para] || {};
   let t;
+  const R = INFO.retomada || {};
   if (INFO.demo) t = "Demo: a entrega e a resposta são simuladas.";
+  else if (R.rodando) t = "Retomando a sessão do líder para ele ler a sua mensagem…";
   else if (para !== "lider" && s.status !== "trabalhando") t = "Esse agente não está rodando: a mensagem vai ao líder, que repassa.";
   else if (L.status === "trabalhando" || s.status === "trabalhando") t = "Entra na próxima ação do agente, sem interromper o que ele faz.";
+  else if (R.ativa && R.disponivel) t = "O líder está parado: o painel retoma a sessão dele para ler a mensagem (gasta tokens).";
+  else if (R.ativa) t = "O líder está parado e não achei o comando claude: a mensagem entra quando você escrever no terminal.";
   else t = "O líder está parado: a mensagem entra quando ele voltar a trabalhar ou quando você escrever no terminal.";
   $("#chatDica").textContent = t;
 }
@@ -454,12 +463,18 @@ async function enviarChat(ev){
 $("#chat").onsubmit = enviarChat;
 $("#chatTxt").addEventListener("keydown", e => { if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) enviarChat(e); });
 $("#chatPara").onchange = dicaChat;
+$("#chatRetomar").onchange = async e => {
+  try{
+    const r = await fetch("/api/retomada", {method:"POST", headers:{"Content-Type":"application/json","X-Squad-Token":TOKEN}, body: JSON.stringify({ativa: e.target.checked})});
+    INFO.retomada = Object.assign(INFO.retomada||{}, await r.json()); dicaChat();
+  }catch(_){ toast("Não consegui mudar a retomada"); }
+};
 const tokensDe = a => (a.tokens_in||0)+(a.tokens_out||0)+(a.cache_read||0)+(a.cache_write||0)+(a.cache_write_1h||0);
 const fmtTok = n => n>=1e6 ? (n/1e6).toFixed(1).replace(".",",")+" mi" : n>=1e3 ? Math.round(n/1e3)+" mil" : String(n|0);
 const brl = n => n.toFixed(2).replace(".",",");
 /* ---------- modo resumo ---------- */
 let RESUMO = localStorage.getItem("painelModo") !== "completo", ULTIMO_RUN = null, BLOQUEIOS = [];
-const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio","link"]);
+const IMPORTANTES = new Set(["delegacao","fim_agente","humano","aguardando","bloqueio","link","retomada"]);
 function aplicarModo(){ document.body.classList.toggle("resumo", RESUMO); $("#btModo").textContent = RESUMO ? "Ver tudo" : "Só o essencial"; }
 $("#btModo").onclick = () => { RESUMO = !RESUMO; localStorage.setItem("painelModo", RESUMO ? "resumo" : "completo"); aplicarModo(); desenharFeed(); };
 function contagem(achados){ const o={}; for (const m of String(achados||"").matchAll(/([CAMB])=(\d+)/g)) o[m[1]]=+m[2]; return o; }
@@ -584,6 +599,7 @@ async function carregarRun(){
 async function carregarGeral(){
   INFO = await (await fetch("/api/geral")).json();
   const p = INFO.projeto || {};
+  $("#chatRetomar").checked = !!INFO.retomada?.ativa; $("#chatRetomar").disabled = !!INFO.demo;
   $("#projNome").textContent = (p.nome || INFO.raiz) + (INFO.demo ? " · demonstração" : "");
   $("#cxObjetivo").innerHTML = p.objetivo ? `<p>${esc(p.objetivo)}</p>${p.consumidores?`<p class="vazio" style="font-style:normal">Consumidores: ${esc(p.consumidores)}</p>`:""}<p><a class="doc" data-doc=".squad/project.md">abrir o perfil do projeto</a> · <a class="doc" data-doc=".squad/context/regras.md">regras de negócio</a></p>`
     : `<span class="vazio">Preencha "Objetivo do pipeline" em .squad/project.md</span>`;

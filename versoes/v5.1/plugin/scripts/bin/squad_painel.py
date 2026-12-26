@@ -6,7 +6,10 @@ Uso (na raiz do projeto, num terminal à parte):
   python3 .squad/bin/squad_painel.py --porta 9000
   python3 .squad/bin/squad_painel.py --demo       simula um run do desafio do repasse (sem squad, sem custo)
 
-O painel só lê arquivos do projeto (.squad/ e docs/squad/) e só escuta em 127.0.0.1.
+O painel lê arquivos do projeto (.squad/ e docs/squad/) e só escuta em 127.0.0.1.
+O chat grava mensagens em .squad/painel/mensagens.jsonl (o hook squad_mensagens.py entrega).
+Se o líder estiver parado, o painel retoma a sessão dele (claude -p --resume) para ler a
+mensagem; desligue com --sem-retomar ou na caixinha do chat. Envio só com o token da página.
 Os eventos vêm do hook squad_atividade (.squad/painel/atividade.jsonl); os documentos, de
 .squad/runs/<run>/, .squad/context/, .squad/project.md e dos prompts dos agentes.
 Segredos e CPF/e-mail são mascarados de novo antes de ir para o navegador.
@@ -17,6 +20,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -340,7 +345,72 @@ def nova_mensagem(para, texto):
                                "para": para, "msg_id": m["id"], "texto": texto})
     if DEMO["ativo"]:
         threading.Thread(target=entrega_demo, args=(m, run), daemon=True).start()
+    else:
+        threading.Thread(target=talvez_retomar, daemon=True).start()
     return m
+
+
+# ------------------------------------------------- retomar o líder parado ----
+RETOMADA = {"ativa": True, "rodando": False, "permissao": "auto", "modelo": None, "trava": threading.Lock()}
+PROMPT_RETOMADA = ("[painel] O humano mandou uma mensagem pelo painel do squad; ela vem junto, no contexto. "
+                   "Leia e siga o protocolo do squad a partir dela.")
+ESPERA_RETOMADA_S = 5
+
+
+def claude_bin():
+    return shutil.which("claude")
+
+
+def estado_lider():
+    """(parado, sessao): parado quando o último evento do líder é 'aguardando' (o Stop da vez dele)."""
+    p = os.path.join(ROOT, ".squad", "painel", "atividade.jsonl")
+    ultimo, sessao = None, None
+    try:
+        with open(p, "rb") as fh:
+            fh.seek(max(0, os.path.getsize(p) - 1_000_000))
+            linhas = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False, None
+    for linha in linhas:
+        try:
+            e = json.loads(linha)
+        except ValueError:
+            continue
+        if e.get("agente") == "lider":
+            ultimo = e.get("ev")
+            sessao = e.get("sessao") or sessao
+    return ultimo == "aguardando", sessao
+
+
+def pendentes():
+    pasta = os.path.join(ROOT, ".squad", "painel")
+    return [m for m in jsonl(os.path.join(pasta, "mensagens.jsonl"))
+            if m.get("id") and not os.path.exists(os.path.join(pasta, "entregues", m["id"]))]
+
+
+def talvez_retomar():
+    """Se a mensagem não foi entregue em alguns segundos e o líder está parado, retoma a sessão dele.
+    A mensagem chega pelo hook squad_mensagens.py (UserPromptSubmit), então nunca é entregue duas vezes."""
+    time.sleep(ESPERA_RETOMADA_S)
+    if not RETOMADA["ativa"] or not RETOMADA["trava"].acquire(blocking=False):
+        return
+    try:
+        while RETOMADA["ativa"] and pendentes():
+            parado, sessao = estado_lider()
+            exe = claude_bin()
+            if not (parado and sessao and exe):
+                return
+            RETOMADA["rodando"] = True
+            cmd = [exe, "-p", PROMPT_RETOMADA, "--resume", sessao, "--permission-mode", RETOMADA["permissao"],
+                   "--output-format", "json"] + (["--model", RETOMADA["modelo"]] if RETOMADA["modelo"] else [])
+            with open(os.path.join(ROOT, ".squad", "painel", "retomadas.log"), "a", encoding="utf-8") as log:
+                log.write(f"\n=== {agora_iso()} retomando a sessão {sessao}\n")
+                log.flush()
+                subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                log.write(f"=== {agora_iso()} fim da retomada\n")
+    finally:
+        RETOMADA["rodando"] = False
+        RETOMADA["trava"].release()
 
 
 def entrega_demo(m, run):
@@ -384,7 +454,9 @@ class Painel(BaseHTTPRequestHandler):
                                    "text/html; charset=utf-8")
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
-                                               "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"]}, ensure_ascii=False))
+                                               "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"],
+                                               "retomada": {"ativa": RETOMADA["ativa"], "rodando": RETOMADA["rodando"],
+                                                            "disponivel": bool(claude_bin())}}, ensure_ascii=False))
             if u.path == "/api/run":
                 return self.enviar(json.dumps(estado_run(q.get("id", "")), ensure_ascii=False))
             if u.path == "/api/eventos":
@@ -406,7 +478,7 @@ class Painel(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         if host not in ("127.0.0.1", "localhost") or self.headers.get("X-Squad-Token") != TOKEN:
             return self.enviar(json.dumps({"erro": "não autorizado"}), codigo=403)
-        if u.path != "/api/mensagem":
+        if u.path not in ("/api/mensagem", "/api/retomada"):
             return self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 64_000)
@@ -414,6 +486,11 @@ class Painel(BaseHTTPRequestHandler):
             texto = str(corpo.get("texto") or "").strip()[:MAX_MSG]
         except (ValueError, UnicodeDecodeError):
             return self.enviar(json.dumps({"erro": "corpo inválido"}), codigo=400)
+        if u.path == "/api/retomada":
+            RETOMADA["ativa"] = bool(corpo.get("ativa"))
+            if RETOMADA["ativa"]:
+                threading.Thread(target=talvez_retomar, daemon=True).start()
+            return self.enviar(json.dumps({"ativa": RETOMADA["ativa"]}))
         if not texto:
             return self.enviar(json.dumps({"erro": "mensagem vazia"}), codigo=400)
         return self.enviar(json.dumps(nova_mensagem(str(corpo.get("para") or "lider"), texto), ensure_ascii=False))
@@ -430,7 +507,13 @@ def main():
     ap.add_argument("--demo", action="store_true", help="simula um run do desafio do repasse num diretório temporário")
     ap.add_argument("--velocidade", type=float, default=1.0, help="no --demo: 2 = duas vezes mais rápido")
     ap.add_argument("--sem-navegador", action="store_true")
+    ap.add_argument("--sem-retomar", action="store_true",
+                    help="não retomar sozinho a sessão do líder parado quando chega mensagem pelo chat")
+    ap.add_argument("--permissao", default="auto",
+                    help="modo de permissão da retomada (claude -p --permission-mode); padrão: auto")
+    ap.add_argument("--modelo", help="modelo da retomada (padrão: o do Claude Code)")
     a = ap.parse_args()
+    RETOMADA.update(ativa=not a.sem_retomar, permissao=a.permissao, modelo=a.modelo)
     if a.demo:
         import squad_painel_demo
         ROOT = squad_painel_demo.preparar()

@@ -207,6 +207,8 @@ def main():
     agente = agent_name(payload)
     agente = "lider" if agente == "main" else agente
     base = {"ts": now_iso(), "run": run_atual(root), "agente": agente, "agent_id": payload.get("agent_id")}
+    if agente == "lider" and payload.get("session_id"):
+        base["sessao"] = payload["session_id"]  # o painel usa para retomar o líder parado
     eventos = []
 
     if evento == "PreToolUse":
@@ -228,6 +230,8 @@ def main():
         eventos.append(dict(base, ev="inicio_agente"))
     elif evento == "SubagentStop":
         eventos.append(dict(base, ev="fim_agente", texto=m(payload.get("last_assistant_message"), MAX_TEXTO)))
+    elif evento == "UserPromptSubmit" and str(payload.get("prompt") or "").startswith("[painel]"):
+        eventos.append(dict(base, ev="retomada", texto="retomado pelo painel para ler a sua mensagem"))
     elif evento == "UserPromptSubmit":
         eventos.append(dict(base, agente="humano", ev="humano", texto=m(payload.get("prompt"), MAX_PROMPT)))
     elif evento == "Stop":

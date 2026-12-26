@@ -57,6 +57,36 @@ AGENTES = {
 }
 
 
+# tokens de exemplo por agente (só para o demo mostrar gasto e tokens; não são medidos)
+TOKENS_DEMO = {
+    "perfilador-dados": ("sonnet", 6_000, 9_000, 380_000, 60_000),
+    "explorador-impacto": ("sonnet", 4_000, 6_000, 250_000, 45_000),
+    "regras-negocio": ("sonnet", 9_000, 18_000, 900_000, 110_000),
+    "eng-dados": ("opus", 14_000, 32_000, 2_100_000, 160_000),
+    "eng-infra": ("sonnet", 7_000, 12_000, 600_000, 80_000),
+    "eng-orquestracao": ("sonnet", 6_000, 10_000, 520_000, 70_000),
+    "seguranca": ("opus", 8_000, 14_000, 900_000, 90_000),
+    "testador-adversarial": ("opus", 9_000, 16_000, 1_000_000, 95_000),
+    "revisor": ("opus", 10_000, 15_000, 1_200_000, 100_000),
+    "documentador": ("sonnet", 5_000, 11_000, 300_000, 50_000),
+}
+PRECOS_DEMO = {"moeda": "USD", "modelos": {
+    "opus-5-5": {"entrada_por_mtok": 4.0, "saida_por_mtok": 20.0, "cache_leitura_por_mtok": 0.2, "cache_escrita_por_mtok": 5.0, "cache_escrita_1h_por_mtok": 8.0},
+    "sonnet-5-5": {"entrada_por_mtok": 2.0, "saida_por_mtok": 10.0, "cache_leitura_por_mtok": 0.1, "cache_escrita_por_mtok": 2.5, "cache_escrita_1h_por_mtok": 4.0}}}
+
+
+def uso_demo(raiz, agente):
+    """Grava um SubagentStop com tokens de exemplo, no formato do hook de telemetria."""
+    if agente not in TOKENS_DEMO:
+        return
+    modelo, t_in, t_out, c_read, c_write = TOKENS_DEMO[agente]
+    e = {"ts": agora(), "event": "SubagentStop", "agent": agente, "agent_id": f"demo-{agente}",
+         "modelo": f"claude-{modelo}-5-5", "tokens_in": t_in, "tokens_out": t_out,
+         "cache_read": c_read, "cache_write": 0, "cache_write_1h": c_write}
+    with open(os.path.join(raiz, ".squad", "quality", "events.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(e) + "\n")
+
+
 def preparar():
     raiz = tempfile.mkdtemp(prefix="squad-painel-demo-")
     sq = os.path.join(raiz, ".squad")
@@ -72,6 +102,7 @@ def preparar():
         "explorador-impacto": "sonnet", "documentador": "sonnet"}}))
     for nome, desc in AGENTES.items():
         escrever(raiz, f".claude/agents/{nome}.md", f"---\nname: {nome}\ndescription: {desc}\n---\n\n# {nome}\n\n{desc}\n\n(Na instalação real, aqui aparece o prompt completo do agente.)\n")
+    escrever(raiz, ".squad/finops/precos.json", json.dumps(PRECOS_DEMO))
     estado(raiz, status="em_andamento", passo=0, iter=0, modo=None)
     return raiz
 
@@ -233,6 +264,8 @@ def rodar(raiz, velocidade=1.0):
         if tipo == "ev":
             _, agente, ev_tipo, texto, extra = passo
             ev(raiz, agente, ev_tipo, texto, **extra)
+            if ev_tipo == "fim_agente":
+                uso_demo(raiz, agente)
             espera = 2.6 if ev_tipo in ("fala", "aguardando") else 1.6
         elif tipo == "doc":
             escrever(raiz, passo[1], passo[2])

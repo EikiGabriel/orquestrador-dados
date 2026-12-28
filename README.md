@@ -4,7 +4,7 @@ Um time de 11 agentes do Claude Code para projetos de dados. Você descreve a ta
 
 Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airflow, Terraform, Power BI…), porque os comandos do seu projeto ficam num arquivo de configuração, e não dentro dos agentes.
 
-![Painel ao vivo com os agentes trabalhando](docs/painel.png)
+![O framework em seis camadas: você, painel ao vivo, time de agentes, controles automáticos, memória do projeto e suas ferramentas](docs/framework.png)
 
 ## Use no seu projeto
 
@@ -80,6 +80,8 @@ O squad cria um branch `squad/...`. Nas tarefas médias e grandes, ele mostra o 
 
 ### 7. Acompanhe pelo painel
 Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder. As perguntas do squad aparecem lá, com botões; se a página não estiver visível, elas aparecem no terminal.
+
+![Painel ao vivo com os agentes trabalhando](docs/painel.png)
 
 Se fechar a página, `/painel` abre de novo. Se preferir que ele não abra sozinho, ponha `- painel_automatico: nao` no `.squad/project.md`.
 

@@ -31,6 +31,9 @@ Em dúvida, o modo maior. O usuário força com `modo:P|M|G` na tarefa.
 3. **Entrega:** roda o `data.build` num dev limpo e, com o gate `data.query`, confere que cada tabela ou view do contrato existe, tem as colunas e **não está vazia** (salvo `vazio_ok`).
 4. Divergência ou entrega com problema: os donos corrigem **antes** das auditorias, 1 vez por iteração. O que sobrar vira ALTA para o revisor.
 
+## 2c. Aprovação do plano
+Nos modos M e G, depois de validar o plano, o `squad.py passo --passo 2` calcula a estimativa de custo e deixa o run `aprovacao: pendente`. Enquanto o humano não aprova, `squad.py modelo` se recusa a liberar os engenheiros. `aprovar_plano: nao` no `project.md` desliga; `sempre` inclui o modo P. A estimativa usa o histórico do projeto quando há, ou as medições do benchmark.
+
 ## 3. Modelo por dificuldade (`.squad/roteamento.json`)
 | Dificuldade | Critério | Efeito |
 |---|---|---|

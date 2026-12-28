@@ -46,6 +46,8 @@ except ImportError:  # rodando de dentro do plugin: o módulo fica em scripts/ho
     except ImportError:  # pragma: no cover
         squad_segredos = None
 
+import squad_entrega  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(AQUI))
 CPF_RE = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
@@ -203,6 +205,8 @@ def estado_run(rid):
     return {"id": rid, "estado": {k: est.get(k) for k in ("status", "passo", "iter", "modo", "criado_em", "modelos")},
             "tarefa": mascarar(ler(os.path.join(pasta, "00-tarefa.md")).strip())[:2000],
             "etapas": etapas(arquivos), "relatorios": relatorios,
+            "resultado": est.get("resultado"), "estimativa": est.get("estimativa"), "aprovacao": est.get("aprovacao"),
+            "tem_branch": bool((est.get("git") or {}).get("ativo")), "pr": est.get("pr"),
             "ca": linhas_com(brief, r"\bCA-\d+"), "perguntas": linhas_com(brief, r"\bQ-\d+|PENDENTE|PERGUNTA"),
             "premissas": linhas_com(brief, r"PREMISSA|\bP-\d+\b", 8),
             "veredito": veredito, "tickets": tks, "riscos": mascarar(riscos), "custo": custo(rid)}
@@ -322,6 +326,45 @@ def agentes_info():
     return out
 
 
+# ---------------------------------------------------------------- perguntas ----
+def pasta_perguntas():
+    return os.path.join(ROOT, ".squad", "painel", "perguntas")
+
+
+def perguntas_abertas():
+    """Perguntas que um hook vivo está esperando (ele renova o mtime a cada 0,5 s)."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(glob.escape(pasta_perguntas()), "*.json"))):
+        if p.endswith(".resposta.json"):
+            continue
+        try:
+            if time.time() - os.path.getmtime(p) < 5 and not os.path.exists(p[:-5] + ".resposta.json"):
+                with open(p, encoding="utf-8") as fh:
+                    out.append(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def responder(pid, corpo):
+    """Grava a resposta do humano; None se deu certo, ou o motivo da recusa."""
+    aberta = next((q for q in perguntas_abertas() if q.get("id") == pid), None)
+    if not aberta:
+        return "essa pergunta já foi respondida ou voltou para o terminal"
+    if corpo.get("terminal"):
+        r = {"terminal": True}
+    else:
+        dadas = corpo.get("answers") if isinstance(corpo.get("answers"), dict) else {}
+        r = {"answers": {q["question"]: str(dadas.get(q["question"]) or "").strip()[:MAX_MSG] for q in aberta["questions"]}}
+        if not all(r["answers"].values()):
+            return "falta responder alguma pergunta"
+    p = os.path.join(pasta_perguntas(), aberta["id"] + ".resposta.json")
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(r, fh, ensure_ascii=False)
+    os.replace(p + ".tmp", p)
+    return None
+
+
 # ---------------------------------------------------------------- mensagens ----
 TOKEN = secrets.token_urlsafe(24)
 MAX_MSG = 4000
@@ -380,7 +423,7 @@ def estado_lider():
         except ValueError:
             continue
         if e.get("agente") == "lider":
-            ultimo = e.get("ev")
+            ultimo = "pergunta" if e.get("pergunta") else e.get("ev")  # pergunta aberta: a sessão está viva
             sessao = e.get("sessao") or sessao
     return ultimo == "aguardando", sessao
 
@@ -460,16 +503,29 @@ class Painel(BaseHTTPRequestHandler):
                                    "text/html; charset=utf-8")
             if u.path.startswith("/api/") and "checar" not in q:
                 VISTO["pagina"] = time.time()
+                if q.get("visivel") == "1":
+                    VISTO["visivel"] = time.time()
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
                                                "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"],
                                                "pagina_aberta": time.time() - VISTO["pagina"] < 90,
+                                               "visivel_ha": round(time.time() - VISTO["visivel"], 1),
                                                "retomada": {"ativa": RETOMADA["ativa"], "rodando": RETOMADA["rodando"],
                                                             "disponivel": bool(claude_bin())}}, ensure_ascii=False))
             if u.path == "/api/run":
                 return self.enviar(json.dumps(estado_run(q.get("id", "")), ensure_ascii=False))
             if u.path == "/api/eventos":
-                return self.enviar(json.dumps(eventos(q.get("run", ""), int(q.get("pos", "0") or 0)), ensure_ascii=False))
+                r = eventos(q.get("run", ""), int(q.get("pos", "0") or 0))
+                return self.enviar(json.dumps(dict(r, abertas=perguntas_abertas()), ensure_ascii=False))
+            if u.path == "/api/entrega":
+                e = squad_entrega.entrega(ROOT, q.get("run", ""))
+                if e:
+                    e["final"] = mascarar(e["final"])
+                return self.enviar(json.dumps(e, ensure_ascii=False), codigo=200 if e else 404)
+            if u.path == "/api/diff":
+                t = squad_entrega.diff(ROOT, q.get("run", ""), q.get("arquivo", ""))
+                return self.enviar(json.dumps({"diff": mascarar(t)} if t is not None else {"erro": "arquivo fora desta entrega"},
+                                              ensure_ascii=False), codigo=200 if t is not None else 404)
             if u.path == "/api/docs":
                 return self.enviar(json.dumps(documentos(), ensure_ascii=False))
             if u.path == "/api/doc":
@@ -487,14 +543,27 @@ class Painel(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         if host not in ("127.0.0.1", "localhost") or self.headers.get("X-Squad-Token") != TOKEN:
             return self.enviar(json.dumps({"erro": "não autorizado"}), codigo=403)
-        if u.path not in ("/api/mensagem", "/api/retomada"):
+        if u.path not in ("/api/mensagem", "/api/retomada", "/api/resposta", "/api/pr"):
             return self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 64_000)
             corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            corpo = corpo if isinstance(corpo, dict) else {}
             texto = str(corpo.get("texto") or "").strip()[:MAX_MSG]
         except (ValueError, UnicodeDecodeError):
             return self.enviar(json.dumps({"erro": "corpo inválido"}), codigo=400)
+        if u.path == "/api/resposta":
+            erro = responder(str(corpo.get("id") or ""), corpo)
+            return self.enviar(json.dumps({"erro": erro} if erro else {"ok": True}, ensure_ascii=False), codigo=409 if erro else 200)
+        if u.path == "/api/pr":
+            if DEMO["ativo"]:
+                return self.enviar(json.dumps({"ok": False, "msg": "No demo o PR não é criado."}))
+            with TRAVA_PR:  # dois cliques não criam dois PRs
+                try:
+                    r = squad_entrega.criar_pr(ROOT, str(corpo.get("run") or ""), mascarar)
+                except (OSError, subprocess.SubprocessError) as e:
+                    r = {"ok": False, "msg": f"não consegui criar o PR: {type(e).__name__}"}
+            return self.enviar(json.dumps(r, ensure_ascii=False))
         if u.path == "/api/retomada":
             RETOMADA["ativa"] = bool(corpo.get("ativa"))
             if RETOMADA["ativa"]:
@@ -506,10 +575,11 @@ class Painel(BaseHTTPRequestHandler):
 
 
 DEMO = {"ativo": False}
+TRAVA_PR = threading.Lock()
 
 
 # ------------------------------------------------------- abrir sozinho ----
-VISTO = {"pagina": 0.0, "inicio": time.time()}  # último pedido vindo de uma página aberta
+VISTO = {"pagina": 0.0, "visivel": 0.0, "inicio": time.time()}  # último pedido vindo de uma página aberta
 PORTA_PADRAO = 8765
 PARAR_APOS_S = 1800  # aberto sozinho e sem nenhuma página por 30 min: encerra
 

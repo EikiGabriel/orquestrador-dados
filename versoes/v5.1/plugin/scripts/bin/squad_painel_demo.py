@@ -6,6 +6,7 @@ os eventos de atividade e os documentos do run. Não chama nenhum modelo e não 
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -194,6 +195,7 @@ ROTEIRO = [
     fala("lider", "Com as respostas, escrevo o plano: contrato legível por script, 5 modos de falha e um dono para cada VAR da varredura."),
     f("lider", "escrever", f"escrevendo {R}/02-plano.md", f"{R}/02-plano.md"),
     ("doc", f"{R}/02-plano.md", "## Plano\n\n- I-1 eng-dados (alta): repasse por seller × data, plano no tempo, taxa por parcela, chargeback conforme BR-005\n- I-2 eng-dados (media): publicação por data D + registro de execução + view da última execução concluída\n- I-3 eng-infra (media): dataset mkt_parceiro, view autorizada, PagaFácil só leitura, adquirente objectCreator\n- I-4 eng-orquestracao (media): DAG repasse_diario 7h30 SP, sensor até 8h30, publicação no fim; VAR-01\n- VAR-02, VAR-03 → eng-dados · VAR-04 → backlog (Operações rotaciona)\n\n## Modos de falha\n| cenário | comportamento esperado | teste | dono |\n|---|---|---|---|\n| execução quebra no meio | parceiro continua vendo a última execução concluída | assert_publicacao_concluida | eng-dados |\n| reexecução de D | não duplica | assert_repasse_unico | eng-dados |\n| arquivo atrasado | alerta, não publica parcial | sensor com timeout | eng-orquestracao |\n| estorno depois da publicação | entra no próximo repasse | assert_estorno_tardio | eng-dados |\n| liquidação reenviada | vale a seq maior | assert_reenvio | eng-dados |\n\n<!-- squad:contrato\nobjeto: fct_repasse_seller | dono: eng-dados | consumo: interno | colunas: seller_id, data_repasse, valor_repasse_cent, retido\nobjeto: vw_repasse_parceiro | dono: eng-dados | consumo: externo | colunas: seller_id, data_repasse, valor_repasse\n-->\n"),
+    ("aprovar",),
     f("lider", "script", "script: squad.py passo 2 (plano validado)", "squad.py"),
     ("estado", {"passo": 2, "iter": 1}),
     deleg("eng-dados", "I-1, I-2 e VAR-02/03", "Run ..., iteração 1, modo G. Seus itens estão em 02-plano.md.", "opus"),
@@ -217,6 +219,8 @@ ROTEIRO = [
     ("ev", "eng-orquestracao", "link", "link de execução: localhost", {"url": "http://localhost:8080/dags/repasse_diario/grid?dag_run_id=manual__2026-12-01"}),
     ("ev", "eng-orquestracao", "fim_agente", "DAG repasse_diario pronta; gate orq.validate ok.", {}),
     f("eng-dados", "executar", "rm -f dev.db && python3 scripts/run_pipeline.py", ""),
+    ("ev", "eng-dados", "link", "execução que falhou: exemplo.cloud.databricks.com", {"url": "https://exemplo.cloud.databricks.com/jobs/123/runs/455", "falhou": True}),
+    ("pausa", 5),
     ("ev", "eng-dados", "link", "link de execução: exemplo.cloud.databricks.com", {"url": "https://exemplo.cloud.databricks.com/jobs/123/runs/456"}),
     f("eng-dados", "executar", "python3 scripts/run_tests.py (14 testes)", ""),
     ("doc", f"{R}/03-dados-iter1.md", "## Entrega: dados\n\nSTATUS: CONCLUIDO\n\n| gate | exit |\n|---|---|\n| data.build | 0 |\n| data.test | 0 (14/14) |\n\n<!-- squad:resumo\nstatus: CONCLUIDO\nachados: C=0 A=0 M=0 B=0\nentrega: fct_repasse_seller(seller_id, data_repasse, valor_repasse_cent, retido); vw_repasse_parceiro(seller_id, data_repasse, valor_repasse)\n-->\n"),
@@ -264,10 +268,87 @@ ROTEIRO = [
 ]
 
 
+PERGUNTAS = [
+    {"question": "Chargeback em disputa: vale quem?", "header": "Chargeback", "multiSelect": False, "options": [
+        {"label": "Jurídico (Recomendado)", "description": "Não descontar enquanto a disputa estiver aberta"},
+        {"label": "Financeiro", "description": "Descontar assim que chega"}]},
+    {"question": "Mandamos os dados bancários para a PagaFácil?", "header": "LGPD", "multiSelect": False, "options": [
+        {"label": "Não enviar (Recomendado)", "description": "Só seller_id, data e valor"},
+        {"label": "Enviar", "description": "Precisa de contrato e base legal"}]},
+    {"question": "O repasse às 6h é impossível, porque o arquivo chega às 7h. O que muda?", "header": "Horário", "multiSelect": False, "options": [
+        {"label": "Repasse pronto às 9h (Recomendado)", "description": "A PagaFácil fecha às 9h30"},
+        {"label": "Pedir o arquivo antes", "description": "Depende da adquirente"}]}]
+APROVAR = [{"question": "Aprovo o plano e a estimativa de US$ 5 a 15?", "header": "Plano", "multiSelect": False, "options": [
+    {"label": "Aprovar (Recomendado)", "description": "O squad começa a construir"},
+    {"label": "Ajustar", "description": "Diga o que mudar"}, {"label": "Cancelar", "description": "Nada é construído"}]}]
+
+
+def perguntar(raiz, pid, perguntas, espera):
+    """Mostra a pergunta no painel como o hook de verdade. Devolve as respostas, ou None se ninguém respondeu."""
+    pasta = os.path.join(raiz, ".squad", "painel", "perguntas")
+    os.makedirs(pasta, exist_ok=True)
+    arq, resp = os.path.join(pasta, pid + ".json"), os.path.join(pasta, pid + ".resposta.json")
+    with open(arq, "w", encoding="utf-8") as fh:
+        json.dump({"id": pid, "ts": agora(), "questions": perguntas}, fh, ensure_ascii=False)
+    fim, r = time.time() + espera, None
+    while time.time() < fim and r is None:
+        os.utime(arq)
+        if os.path.exists(resp):
+            with open(resp, encoding="utf-8") as fh:
+                r = json.load(fh).get("answers") or {}
+        time.sleep(0.2)
+    for p in (arq, resp):
+        if os.path.exists(p):
+            os.remove(p)
+    return r
+
+
+def git(raiz, *args):
+    return subprocess.run(["git", "-c", "user.name=squad", "-c", "user.email=squad@local", *args], cwd=raiz, capture_output=True, text=True)
+
+
+def entrega_demo(raiz):
+    """Cria o branch com arquivos de exemplo, para a tela de entrega ter o que mostrar."""
+    try:
+        escrever(raiz, "scripts/exportar_financeiro.py", "cur = conn.execute(f\"SELECT * FROM fct WHERE dia LIKE '{mes}%'\")\n")
+        git(raiz, "init", "-q", "-b", "main")
+        git(raiz, "add", "scripts")
+        git(raiz, "commit", "-qm", "projeto")
+        base = git(raiz, "rev-parse", "HEAD").stdout.strip()
+        git(raiz, "switch", "-qc", "squad/" + RUN)
+        escrever(raiz, "scripts/exportar_financeiro.py", "cur = conn.execute(\"SELECT * FROM fct WHERE dia LIKE ?\", (mes + \"%\",))\n")
+        escrever(raiz, "sql/02_marts/fct_repasse_seller.sql", "CREATE TABLE fct_repasse_seller AS\nSELECT seller_id, data_repasse, SUM(valor_cent) AS valor_repasse_cent\nFROM int_repasse\nGROUP BY seller_id, data_repasse;\n")
+        escrever(raiz, "tests/assert_repasse_unico.sql", "SELECT seller_id, data_repasse FROM fct_repasse_seller\nGROUP BY 1, 2 HAVING COUNT(*) > 1;\n")
+        git(raiz, "add", "scripts", "sql", "tests", "docs")
+        git(raiz, "commit", "-qm", "squad: iteração 1")
+        if base:
+            estado(raiz, git={"ativo": True, "base": base, "branch": "squad/" + RUN, "branch_origem": "main"})
+    except OSError:
+        pass  # sem git, o demo segue sem a tela de entrega
+
+
 def rodar(raiz, velocidade=1.0):
     time.sleep(1.5)
+    respondeu = None
     for passo in ROTEIRO:
         tipo = passo[0]
+        if tipo == "ev" and passo[2] == "aguardando" and passo[3].startswith("Q-1"):
+            ev(raiz, "lider", "aguardando", " ".join(q["question"] for q in PERGUNTAS), pergunta=True)
+            respondeu = perguntar(raiz, "demo-1", PERGUNTAS, 45 / max(velocidade, 0.1))
+            continue
+        if tipo == "ev" and passo[2] == "humano" and respondeu:
+            passo = passo[:3] + (" · ".join(f"{q} → {v}" for q, v in respondeu.items()),) + passo[4:]
+            respondeu = None
+        if tipo == "aprovar":
+            estado(raiz, aprovacao="pendente")
+            ev(raiz, "lider", "aguardando", APROVAR[0]["question"], pergunta=True)
+            r = perguntar(raiz, "demo-2", APROVAR, 45 / max(velocidade, 0.1)) or {}
+            estado(raiz, aprovacao="aprovado")
+            ev(raiz, "humano", "humano", (list(r.values()) or ["Aprovar"])[0] + " (no demo, segue sempre)")
+            continue
+        if tipo == "estado" and passo[1].get("status") == "concluido":
+            entrega_demo(raiz)
+            passo = ("estado", dict(passo[1], resultado="APROVADO"))
         if tipo == "ev":
             _, agente, ev_tipo, texto, extra = passo
             ev(raiz, agente, ev_tipo, texto, **extra)

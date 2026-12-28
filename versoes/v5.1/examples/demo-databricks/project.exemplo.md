@@ -70,6 +70,9 @@
 - Registro: `.squad/finops/custos.md` e `custos.jsonl` (via `squad_finops.py`)
 - Preços: `.squad/finops/precos.json`
 
+## Aprovação do plano
+- aprovar_plano: sim
+
 ## Orçamento do squad
 - orcamento_run_usd: 40
 - alerta_orcamento: 0.7

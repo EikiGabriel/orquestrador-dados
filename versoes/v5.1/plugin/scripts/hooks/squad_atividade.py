@@ -8,7 +8,8 @@ Eventos que ele trata:
 - SubagentStart / SubagentStop: quando cada agente entra e sai, com a última mensagem dele.
 - UserPromptSubmit: o que o humano escreveu. Num comando do squad, também abre o painel.
 - Stop: o líder terminou a vez dele e está esperando.
-- PostToolUse (Bash): links de execução impressos pelos comandos (ex.: a URL do run no Airflow
+- AskUserQuestion: a pergunta (antes) e a resposta do humano (depois).
+- PostToolUse e PostToolUseFailure (Bash): links de execução impressos pelos comandos (ex.: a URL do run no Airflow
   ou no Databricks), só dos hosts listados em "## Links do ambiente" no .squad/project.md.
 
 Grava em .squad/painel/atividade.jsonl (fica fora do git), com segredos e CPF/e-mail mascarados.
@@ -173,7 +174,7 @@ def links_de_execucao(root, resposta):
     if not hosts:
         return []
     if isinstance(resposta, dict):
-        resposta = " ".join(str(resposta.get(k) or "") for k in ("stdout", "stderr", "output"))
+        resposta = " ".join(str(resposta.get(k) or "") for k in ("stdout", "stderr", "output", "error"))
     vistos = []
     for u in URL_RE.findall(str(resposta or "")[:200_000]):
         u = u.rstrip(".,;:")
@@ -243,13 +244,23 @@ def main():
         ti = payload.get("tool_input") or {}
         cat, alvo, texto = descrever(root, tool, ti)
         e = dict(base, ev="ferramenta", tool=tool, categoria=cat, alvo=m(alvo, 200), texto=m(texto, 300))
+        if tool == "AskUserQuestion":
+            qs = [str(q.get("question") or "") for q in ti.get("questions") or [] if isinstance(q, dict)]
+            e = dict(base, ev="aguardando", pergunta=True, texto=m(" ".join(qs)))
         if cat == "delegar":
             e.update(ev="delegacao", para=(ti.get("subagent_type") or "").split(":")[-1],
                      prompt=m(ti.get("prompt"), MAX_PROMPT), modelo=ti.get("model"))
         eventos.append(e)
-    elif evento == "PostToolUse":
-        for u in links_de_execucao(root, payload.get("tool_response")):
-            eventos.append(dict(base, ev="link", url=m(u, 500), texto=f"link de execução: {urlparse(u).hostname}"))
+    elif evento == "PostToolUse" and payload.get("tool_name") == "AskUserQuestion":
+        r = payload.get("tool_response")
+        respostas = (r.get("answers") if isinstance(r, dict) else None) or {}
+        if respostas:
+            eventos.append(dict(base, agente="humano", ev="humano", texto=m(" · ".join(f"{q} → {v}" for q, v in respostas.items()), MAX_PROMPT)))
+    elif evento in ("PostToolUse", "PostToolUseFailure"):
+        falhou = evento == "PostToolUseFailure"
+        for u in links_de_execucao(root, payload.get("error") if falhou else payload.get("tool_response")):
+            eventos.append(dict(base, ev="link", url=m(u, 500), falhou=falhou,
+                                texto=("execução que falhou: " if falhou else "link de execução: ") + str(urlparse(u).hostname)))
     elif evento == "SubagentStart":
         eventos.append(dict(base, ev="inicio_agente"))
     elif evento == "SubagentStop":

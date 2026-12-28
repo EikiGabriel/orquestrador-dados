@@ -20,7 +20,7 @@ html{color-scheme:dark;scrollbar-color:var(--borda) var(--bg)}
 ::-webkit-scrollbar-corner{background:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--texto);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,select{font:inherit;color:inherit}
-.app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
+.app{display:grid;grid-template-rows:auto auto auto 1fr;height:100vh}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--borda);background:var(--painel);flex-wrap:wrap}
 .marca{font-weight:700;letter-spacing:.2px}
 .marca small{color:var(--fraco);font-weight:500;margin-left:6px}
@@ -210,6 +210,35 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
 .abrir:empty+.estado{margin-left:auto}
 .ib{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid var(--borda);background:var(--painel2);color:var(--fraco);cursor:pointer;text-decoration:none}
 .ib:hover{color:var(--texto);border-color:var(--acento)}
+/* perguntas do squad */
+.perg{border-bottom:1px solid rgba(210,153,34,.6);background:rgba(210,153,34,.10);padding:12px 16px;max-height:55vh;overflow:auto}
+.perg:empty{display:none}
+.perg h2{margin:0 0 8px;font-size:14px;color:#f0c060;text-transform:none;letter-spacing:0}
+.perg fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}
+.perg legend{padding:0;font-weight:600;margin-bottom:6px}
+.perg .ops{display:flex;flex-wrap:wrap;gap:8px}
+.perg .op{display:flex;gap:8px;align-items:flex-start;flex:1 1 240px;max-width:420px;padding:8px 10px;border:1px solid var(--borda);border-radius:8px;background:var(--painel);cursor:pointer;font-size:13px}
+.perg .op:has(input:checked){border-color:var(--acento);background:var(--painel2)}
+.perg .op:focus-within{outline:2px solid var(--acento);outline-offset:1px}
+.perg .op small{display:block;color:var(--fraco)}
+.perg .op input{margin:2px 0 0;accent-color:var(--acento)}
+.perg .livre{width:100%;box-sizing:border-box;margin-top:4px;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:6px;padding:5px 7px;font:inherit;font-size:13px}
+.perg .acoes-p{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* entrega */
+.ib.falhou{border-color:var(--erro);color:#ff8a80}
+.btn.pronto{background:var(--ok);border-color:var(--ok);color:#06210d;font-weight:600}
+#entrega .folha{grid-template-columns:320px 1fr;grid-template-rows:auto auto 1fr}
+#entrega .faixa{grid-column:1/3;padding:10px 14px;border-bottom:1px solid var(--borda);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#entrega .faixa:empty{display:none}
+.arq{display:flex;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:12.5px;align-items:baseline}
+.arq span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.arq:hover,.arq.sel{background:var(--painel2)}
+.mais{color:var(--ok)} .menos{color:#ff8a80}
+.dif{font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.dif div{padding:0 6px}
+.dif .a{background:rgba(63,185,80,.14)} .dif .r{background:rgba(248,81,73,.14)} .dif .h{color:var(--acento);margin-top:8px}
+@media (max-width:800px){#entrega .folha{grid-template-columns:1fr;grid-template-rows:auto auto 35% 1fr}#entrega .cab,#entrega .faixa{grid-column:1}}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30}
 </style>
 </head>
@@ -229,8 +258,10 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
     <select id="selVel" title="Velocidade do replay"><option value="1">1×</option><option value="4" selected>4×</option><option value="15">15×</option></select>
     <button class="btn" id="btModo" title="Alternar entre só o essencial e tudo">Ver tudo</button>
     <button class="btn" id="btDocs">📄 Documentos</button>
+    <button class="btn pronto" id="btEntrega" style="display:none">✓ Revisar entrega</button>
   </header>
   <div class="etapas" id="etapas"></div>
+  <form class="perg" id="perg" aria-live="polite"></form>
   <main>
     <div class="coluna">
      <div class="so-resumo" id="colResumo">
@@ -282,6 +313,15 @@ body.resumo .cartao .topo{flex-wrap:nowrap} body.resumo .cartao .topo>div:nth-ch
     <div class="leitor"><div class="md" id="leitor"><p class="vazio">Escolha um documento à esquerda.</p></div></div>
   </div>
 </div>
+<div class="gaveta" id="entrega" role="dialog" aria-label="Revisar entrega">
+  <div class="fundo" data-fechar></div>
+  <div class="folha">
+    <div class="cab"><b>Entrega</b><span class="chip" id="entVer"></span><span class="espaco"></span><button class="btn pronto" id="btPR">Criar PR no GitHub</button><button class="btn" data-fechar>Fechar (Esc)</button></div>
+    <div class="faixa" id="entFaixa"></div>
+    <div class="arvore" id="entArqs"></div>
+    <div class="leitor" id="entCorpo"></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -329,7 +369,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 let RUN = null, AUTO = true, POS = 0, EVENTOS = [], ESTADO = {}, FILTRO = null, REPLAY = null, INFO = {agentes:{}}, DOC_ATUAL = null, DOC_MTIME = {};
 const cartaoDe = {};
 
-function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null,arquivo:"",execucao:""}; return o; }
+function novoEstado(){ const o={}; for (const k in AG) o[k]={status:"ocioso",missao:"",agora:"",fala:"",acoes:0,inicio:null,ultima:null,modelo:null,arquivo:"",execucao:"",falhou:false}; return o; }
 
 /* ---------- montagem ---------- */
 function montarSala(){
@@ -390,7 +430,7 @@ function aplicar(e, animar){
   } else if (e.ev==="retomada"){
     s.status="trabalhando"; s.agora="▶ retomado pelo painel"; if (e.texto){ s.fala=e.texto; s.falaNova=animar; }
   } else if (e.ev==="link"){
-    s.execucao = e.url;
+    s.execucao = e.url; s.falhou = !!e.falhou;
   }
   desenharCartao(ag); if (animar) pulsar(ag, true);
   if (e.ev==="bloqueio") BLOQUEIOS.push(e);
@@ -428,7 +468,7 @@ function botoesAgente(s){
     h += squad ? `<a class="ib" data-doc="${esc(s.arquivo)}" title="abrir ${esc(s.arquivo)}">${SVG_DOC}</a>`
                : `<a class="ib" href="${esc(vscode(s.arquivo))}" title="abrir no VS Code: ${esc(s.arquivo)}">${SVG_DOC}</a>`;
   }
-  if (s.execucao && /^https?:\/\//.test(s.execucao)) h += `<a class="ib" href="${esc(s.execucao)}" target="_blank" rel="noopener noreferrer" title="abrir a execução: ${esc(s.execucao)}">${SVG_EXT}</a>`;
+  if (s.execucao && /^https?:\/\//.test(s.execucao)) h += `<a class="ib ${s.falhou?"falhou":""}" href="${esc(s.execucao)}" target="_blank" rel="noopener noreferrer" title="${s.falhou?"abrir a execução que falhou":"abrir a execução"}: ${esc(s.execucao)}">${SVG_EXT}</a>`;
   return h;
 }
 /* ---------- chat com o squad ---------- */
@@ -482,10 +522,14 @@ function desenharResumo(){
   if (!RESUMO) return;
   const r = ULTIMO_RUN || {}; const L = ESTADO.lider || {};
   // 1. precisa de você
-  $("#impVoce").innerHTML = L.status==="aguardando"
+  $("#impVoce").innerHTML = ABERTAS.length ? "" : entregaPronta(r)
+    ? `<div class="importa tudo-ok"><h3>✓ Entrega pronta</h3><div>Veja o que mudou e, se gostar, crie o PR.</div><button class="btn pronto" style="margin-top:8px" data-entrega>Revisar entrega</button>${r.pr?` <a href="${esc(r.pr)}" target="_blank" rel="noopener noreferrer">PR já criado ↗</a>`:""}</div>`
+    : L.status==="aguardando"
     ? `<div class="importa voce"><h3>⏸ Precisa de você</h3><div>${linkar(L.fala||"O líder está esperando a sua resposta.")}</div></div>` : "";
   // 2. alertas
   const al = [];
+  for (const k in ESTADO) if (ESTADO[k].falhou && /^https?:\/\//.test(ESTADO[k].execucao))
+    al.push(`❌ <b>${esc(AG[k].nome)}</b>: a execução falhou. <a href="${esc(ESTADO[k].execucao)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>`);
   for (const b of BLOQUEIOS.slice(-3)) al.push(`⛔ <b>${esc(AG[chave(b.agente)]?.nome||b.agente)}</b> foi bloqueado: ${esc(b.texto)}`);
   const pref = x => parseInt(x.arquivo, 10) || 0;
   const atual = Math.max(0, ...(r.relatorios||[]).map(pref));
@@ -544,7 +588,7 @@ function itemHTML(e){
   const [ic, verbo] = TIPO[e.ev] || ["•",""];
   let txt = e.ev==="ferramenta" ? `${CAT[e.categoria]||"•"} ${linkar(e.texto)}` :
             e.ev==="delegacao" ? `<b>${esc(AG[e.para]?.nome||e.para)}</b>: ${esc(e.texto)} ${e.modelo?`<span class="chip">${esc(e.modelo)}</span>`:""}` :
-            e.ev==="link" ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a>` :
+            e.ev==="link" ? `${e.falhou?'<span class="sev ALTA">falhou</span> ':""}<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a>` :
             e.via==="painel" ? `<span class="chip">pelo painel → ${esc(AG[e.para]?.nome||e.para)}</span> ${linkar(e.texto||"")} ${ENTREGUE[e.msg_id] ? `<span class="entrega ok">✓ entregue ${hora(ENTREGUE[e.msg_id].ts)}</span>` : `<span class="entrega">⏳ na fila</span>`}` : linkar(e.texto||"");
   return `<div class="item ${e.ev}" data-ag="${ag}">
     <span class="hora">${hora(e.ts)}</span><span class="mini" style="background:${a.cor}" title="${esc(a.nome)}">${ico(ag,14)}</span>
@@ -567,7 +611,8 @@ function desenharFiltros(){
 }
 document.addEventListener("click", ev => {
   const f = ev.target.closest("[data-f]"); if (f){ FILTRO = f.dataset.f || null; desenharFiltros(); desenharFeed(); return; }
-  const d = ev.target.closest("[data-doc]"); if (d){ abrirDocs(d.dataset.doc); return; }
+  if (ev.target.closest("[data-entrega]")){ abrirEntrega(); return; }
+  const d = ev.target.closest("[data-doc]"); if (d){ ev.preventDefault(); abrirDocs(d.dataset.doc); return; }
   const it = ev.target.closest(".item.delegacao"); if (it) it.classList.toggle("aberto");
   if (ev.target.closest("[data-fechar]")) fecharDocs();
 });
@@ -593,7 +638,7 @@ async function carregarRun(){
     const tot = (r.custo.por_agente||[]).reduce((s,a)=>s+tokensDe(a),0);
     $("#chCusto").innerHTML = tem ? `gasto <b>US$ ${brl(r.custo.total)}</b>${orc?` de US$ ${esc(orc)}`:""} · <b>${fmtTok(tot)}</b> tokens` : (orc ? `gasto <b>US$ 0</b> de US$ ${esc(orc)}` : `gasto <b>–</b>`); }
   const v = $("#chVeredito"); if (r.veredito){ v.style.display=""; v.innerHTML=`veredito <b>${esc(r.veredito)}</b>`; } else v.style.display="none";
-  ULTIMO_RUN = r; desenharResumo();
+  ULTIMO_RUN = r; $("#btEntrega").style.display = entregaPronta(r) ? "" : "none"; desenharResumo();
   for (const x of r.relatorios){ const cam=`.squad/runs/${RUN}/${x.arquivo}`; if (DOC_ATUAL===cam && DOC_MTIME[cam] && DOC_MTIME[cam]!==x.mtime) abrirDoc(cam, true); DOC_MTIME[cam]=x.mtime; }
 }
 async function carregarGeral(){
@@ -617,9 +662,12 @@ function trocarRun(id){ RUN=id; POS=0; EVENTOS=[]; BLOQUEIOS=[]; ESTADO=novoEsta
 
 /* ---------- ao vivo e replay ---------- */
 async function puxar(){
-  if (RUN === null || REPLAY) return;
+  if (RUN === null) return;
+  const vis = document.visibilityState==="visible" ? "&visivel=1" : "";
   try{
-    const r = await (await fetch(`/api/eventos?run=${encodeURIComponent(RUN)}&pos=${POS}`)).json();
+    const run = RUN, r = await (await fetch(`/api/eventos?run=${encodeURIComponent(RUN)}&pos=${POS}${vis}`)).json();
+    desenharPerguntas(r.abertas || []);
+    if (REPLAY || run !== RUN) return;  // no replay, os eventos novos ficam para depois
     const primeiro = POS===0; POS = r.pos;
     if (r.eventos.length){
       for (const e of r.eventos){ EVENTOS.push(e); aplicar(e, !primeiro); }
@@ -646,6 +694,95 @@ function passoReplay(){
 function pararReplay(){ if (!REPLAY) return; clearTimeout(REPLAY.t); REPLAY=null; $("#btReplay").textContent="▶ Replay"; $("#btReplay").classList.remove("ativo");
   ESTADO=novoEstado(); BLOQUEIOS=[]; for (const e of EVENTOS) aplicar(e,false); desenharFiltros(); desenharFeed(); }
 
+/* ---------- perguntas do squad ---------- */
+let ABERTAS = [], PERG_ID = null;
+const RECOM = /\s*\((?:recomendad[ao]|recommended)\)/i;
+function desenharPerguntas(l){
+  const mudou = l.length !== ABERTAS.length; ABERTAS = l;
+  document.title = (l.length ? "❓ Responda · " : "") + "Data Squad · painel";
+  if (mudou) desenharResumo();
+  const p = l[0]; if ((p?.id ?? null) === PERG_ID) return;  // não redesenha enquanto a pessoa responde
+  PERG_ID = p?.id ?? null;
+  if (!p){ $("#perg").innerHTML = ""; return; }
+  const plano = p.questions.some(q => /^plano$/i.test(q.header||""));
+  $("#perg").innerHTML = `<h2>❓ O squad precisa de você${plano?` · <a class="doc" href="#" data-doc=".squad/runs/${esc(RUN)}/02-plano.md">ver o plano completo</a>`:""}</h2>` +
+    p.questions.map((q,i) => { const t = q.multiSelect ? "checkbox" : "radio"; return `<fieldset data-q="${i}"><legend>${esc(q.question)}</legend><div class="ops">` +
+      (q.options||[]).map((o,j) => `<label class="op"><input type="${t}" name="q${i}" value="${j}"><span>${esc(o.label.replace(RECOM,""))}${RECOM.test(o.label)?' <span class="chip">recomendado</span>':""}<small>${esc(o.description||"")}</small></span></label>`).join("") +
+      `<label class="op"><input type="${t}" name="q${i}" value="livre"><span style="flex:1">Outra resposta<input class="livre" type="text" maxlength="2000" aria-label="Outra resposta para: ${esc(q.question)}"></span></label></div></fieldset>`; }).join("") +
+    `<div class="acoes-p"><button class="btn ativo" type="submit" id="btResp" disabled>Enviar respostas</button>${
+      p.questions.every(q => (q.options||[]).some(o => RECOM.test(o.label))) && !plano ? '<button class="btn" type="button" id="btRecom">Usar as recomendadas</button>' : ""
+    }<button class="btn" type="button" id="btTerm">Responder no terminal</button></div>`;
+}
+function respostas(){
+  const out = {};
+  for (const fs of document.querySelectorAll("#perg fieldset")){
+    const q = ABERTAS[0].questions[+fs.dataset.q];
+    out[q.question] = [...fs.querySelectorAll("input:checked")].map(i => i.value==="livre" ? fs.querySelector(".livre").value.trim() : q.options[+i.value].label).filter(Boolean).join(", ");
+  }
+  return out;
+}
+$("#perg").addEventListener("input", ev => {
+  if (ev.target.classList.contains("livre") && ev.target.value) ev.target.closest(".op").querySelector("input").checked = true;
+  $("#btResp").disabled = !Object.values(respostas()).every(Boolean);
+});
+async function postar(c, corpo){
+  const r = await fetch(c, {method:"POST", headers:{"Content-Type":"application/json","X-Squad-Token":TOKEN}, body: JSON.stringify(corpo)});
+  const j = await r.json(); if (!r.ok) throw new Error(j.erro || r.status); return j;
+}
+async function responder(corpo, ok){
+  if (!ABERTAS[0]) return;
+  for (const b of document.querySelectorAll("#perg button")) b.disabled = true;
+  try { await postar("/api/resposta", Object.assign({id: ABERTAS[0].id}, corpo)); toast(ok); }
+  catch(e){ toast("Não consegui enviar: " + e.message); for (const b of document.querySelectorAll("#perg button")) b.disabled = false; }
+  puxar();
+}
+$("#perg").onsubmit = ev => { ev.preventDefault(); const r = respostas(); if (Object.values(r).every(Boolean)) responder({answers:r}, "Resposta enviada ao squad"); };
+$("#perg").onclick = ev => {
+  if (ev.target.id==="btTerm") responder({terminal:true}, "Responda no terminal do Claude Code");
+  if (ev.target.id==="btRecom") responder({answers: Object.fromEntries(ABERTAS[0].questions.map(q => [q.question, q.options.find(o => RECOM.test(o.label)).label]))}, "Recomendações aceitas");
+};
+
+/* ---------- entrega ---------- */
+let ENT = null;
+function entregaPronta(r){ return r?.estado?.status==="concluido" && r.tem_branch && r.resultado!=="cancelado"; }
+async function abrirEntrega(){
+  const r = await fetch(`/api/entrega?run=${encodeURIComponent(RUN)}`); if (!r.ok){ toast("Não achei a entrega deste run"); return; }
+  ENT = await r.json(); $("#entrega").classList.add("aberta");
+  $("#entVer").innerHTML = `veredito <b>${esc(ENT.resultado||"–")}</b>`;
+  $("#entFaixa").innerHTML = ENT.pr ? `<span>PR criado: <a href="${esc(ENT.pr)}" target="_blank" rel="noopener noreferrer">${esc(ENT.pr)}</a></span>` : ENT.motivo ? `<span>${esc(ENT.motivo)}</span>` : "";
+  const b = $("#btPR"); b.style.display = ENT.pr ? "none" : ""; b.disabled = !!ENT.motivo; b.textContent = "Criar PR no GitHub";
+  const tot = k => ENT.arquivos.reduce((s,a) => s+(a[k]||0), 0);
+  $("#entArqs").innerHTML = `<h3>Resumo</h3><button class="arq sel" data-final><span>O que foi feito e o que falta</span></button>
+    <h3>Arquivos (${ENT.arquivos.length}) <span class="mais">+${tot("mais")}</span> <span class="menos">−${tot("menos")}</span></h3>` +
+    ENT.arquivos.map((a,i) => `<button class="arq" data-arq="${i}"><span>${esc(a.caminho)}</span>${a.mais==null?"<span>binário</span>":`<span class="mais">+${a.mais}</span><span class="menos">−${a.menos}</span>`}</button>`).join("") +
+    (ENT.squad ? `<p class="vazio">Mais ${ENT.squad} arquivo(s) de registro do squad, em .squad/ e .claude/.</p>` : "");
+  mostrarFinal();
+}
+function mostrarFinal(){ $("#entCorpo").innerHTML = `<div class="md">${ENT.final ? markdown(ENT.final) : '<p class="vazio">Este run não gravou o resumo final.</p>'}</div>`; }
+$("#btEntrega").onclick = abrirEntrega;
+$("#entArqs").onclick = async ev => {
+  const b = ev.target.closest(".arq"); if (!b) return;
+  for (const x of document.querySelectorAll("#entArqs .arq")) x.classList.toggle("sel", x===b);
+  if (b.dataset.arq === undefined){ mostrarFinal(); return; }
+  const c = ENT.arquivos[+b.dataset.arq].caminho;
+  const j = await (await fetch(`/api/diff?run=${encodeURIComponent(ENT.run)}&arquivo=${encodeURIComponent(c)}`)).json();
+  const ini = (j.diff||"").split("\n"), i0 = ini.findIndex(l => l.startsWith("@@"));
+  $("#entCorpo").innerHTML = `<h3 style="margin-top:0">${esc(c)}</h3><div class="dif">${ (i0<0 ? [j.erro || "Arquivo binário ou sem diferença de texto."] : ini.slice(i0))
+    .map(l => `<div class="${l.startsWith("@@")?"h":l[0]==="+"?"a":l[0]==="-"?"r":""}">${esc(l)||" "}</div>`).join("")}</div>`;
+};
+$("#btPR").onclick = () => {
+  $("#btPR").disabled = true;
+  $("#entFaixa").innerHTML = `<span>Vou enviar o branch <b>${esc(ENT.branch)}</b> para <b>${esc(ENT.remoto)}</b> e abrir um PR para <b>${esc(ENT.base)}</b>${String(ENT.resultado||"").startsWith("APROVADO")?"":" <b>como rascunho</b>, porque o run não terminou aprovado"}. Quem acessa o repositório vai ver o código${ENT.squad?` e ${ENT.squad} arquivo(s) de registro do squad`:""}.</span>
+    <button class="btn pronto" id="prSim">Enviar e criar PR</button><button class="btn" id="prNao">Cancelar</button>`;
+  $("#prNao").onclick = abrirEntrega;
+  $("#prSim").onclick = async () => {
+    $("#entFaixa").innerHTML = "<span>Enviando…</span>";
+    let j; try { j = await postar("/api/pr", {run: ENT.run}); } catch(e){ j = {ok:false, msg:e.message}; }
+    $("#entFaixa").innerHTML = `<span>${j.ok?"✓":"❌"} ${esc(j.msg)}</span>${j.url && /^https:\/\/github\.com\//.test(j.url) ? `<a class="btn pronto" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a>`:""}`;
+    $("#btPR").disabled = !!j.ok; carregarRun();
+  };
+};
+
 /* ---------- documentos ---------- */
 async function abrirDocs(caminho){
   $("#gaveta").classList.add("aberta");
@@ -655,7 +792,7 @@ async function abrirDocs(caminho){
   $("#arvore").onclick = ev => { const a = ev.target.closest("[data-abrir]"); if (a) abrirDoc(a.dataset.abrir); };
   if (caminho) abrirDoc(caminho); else if (DOC_ATUAL) abrirDoc(DOC_ATUAL);
 }
-function fecharDocs(){ $("#gaveta").classList.remove("aberta"); }
+function fecharDocs(){ if ($("#gaveta").classList.contains("aberta")) $("#gaveta").classList.remove("aberta"); else $("#entrega").classList.remove("aberta"); }
 async function abrirDoc(caminho, silencioso){
   const r = await fetch(`/api/doc?caminho=${encodeURIComponent(caminho)}`); const j = await r.json();
   DOC_ATUAL = caminho; $("#docCaminho").textContent = caminho.replace(/^@agentes\//, "agente: ");

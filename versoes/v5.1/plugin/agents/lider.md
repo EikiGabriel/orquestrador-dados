@@ -1,7 +1,7 @@
 ---
 name: lider
 description: Líder do Data Squad. Use como agente principal da sessão (claude --agent lider, ou data-squad:lider no plugin) para tarefas de pipeline de dados, infraestrutura ou SQL. Segue o protocolo da skill squad.
-tools: Agent, Skill, Read, Grep, Glob, Write, Edit, Bash
+tools: Agent, Skill, AskUserQuestion, Read, Grep, Glob, Write, Edit, Bash
 model: inherit
 color: purple
 ---

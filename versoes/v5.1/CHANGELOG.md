@@ -1,6 +1,16 @@
 # Histórico do Data Squad
 
 ## v5.1 (2026-12-25): painel ao vivo
+- **Configuração guiada, aprovação e entrega (2026-12-28):**
+  - `/squad-init` pergunta ferramentas, consumidores, produção e links, com o que achou no repositório como recomendação;
+  - **Power BI:** `squad_powerbi.py` lê projetos `.pbip` (TMDL, `model.bim`, PBIR e `report.json`): `mapa`, `impacto` e `verificar` (gate `bi.check`). O explorador lista medidas, páginas e visuais que quebram; o eng-dados escreve medidas;
+  - **aprovação do plano** nos modos M e G, com estimativa de custo (`squad_estimativa.py`); os engenheiros ficam bloqueados até o ok. `aprovar_plano: sim | sempre | nao`;
+  - **perguntas no painel, com botões:** hook `squad_perguntas.py` em AskUserQuestion, só com a página visível;
+  - **link da execução que falhou** (PostToolUseFailure), com alerta que some quando a próxima passa;
+  - **tela de entrega:** resumo, diff e botão que envia o branch e cria o PR no GitHub, sempre com confirmação. Rascunho se o run não terminou aprovado;
+  - `squad.py final` grava o `99-final.md`, que o kit e o README esperavam e a v5 não gerava;
+  - agentes não conseguem responder perguntas, mandar mensagem nem criar PR pelo painel (guard e ownership);
+  - testes automáticos em `tests/`.
 - **Painel automático (2026-12-28):** abre sozinho com `/regras`, `/squad`, `/squad-retomar` e `/painel`, um por projeto; `painel_automatico: nao` desliga.
 - **Novo hook `squad_atividade.py`** (PreToolUse em todas as ferramentas, SubagentStart/Stop, UserPromptSubmit, Stop). Ele registra:
   - o que cada agente faz agora: lendo, escrevendo, rodando, chamando outro agente (com o prompt);

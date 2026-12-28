@@ -17,6 +17,8 @@ O painel é uma página local, servida por um script Python sem dependências, q
    - cada agente num cartão: missão, ação atual, última fala, modelo e custo;
    - a linha do tempo, com filtro por agente;
    - as etapas do run;
+   - as perguntas do squad, com botões. Com a página visível, a pergunta vai para lá em vez do terminal; "Responder no terminal" devolve;
+   - no fim, **Revisar entrega**: o que mudou, o diff e o botão que envia o branch e cria o PR no GitHub;
    - critérios de aceite, perguntas, tickets e relatórios;
    - **📄 Documentos**: perfil do projeto, regras, relatórios do run e o prompt de cada agente.
 4. Run já terminado (por exemplo, do kit de benchmark): `python3 .squad/bin/squad_painel.py --raiz <pasta do workspace>` e o botão **▶ Replay**.

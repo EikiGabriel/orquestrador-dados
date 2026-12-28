@@ -13,4 +13,5 @@ Run pedido: $ARGUMENTS
 2. Mostre em 3 linhas: tarefa (1ª linha de `00-tarefa.md`), modo, iteração e último passo.
 3. Git ativo no run: `python3 .squad/bin/squad_git.py info --run <id>`. Se não estiver no branch do run, pergunte antes de trocar.
 4. Veja quais relatórios da iteração já existem em `.squad/runs/<id>/` (só a lista de arquivos). Não chame de novo um agente cujo relatório já está lá com o bloco `squad:resumo`.
-5. Carregue a skill `squad` e continue do passo seguinte, no mesmo modo e na mesma iteração.
+5. `aprovacao: pendente` no estado: o plano ainda espera o ok do humano. Pergunte (seção "Aprovação do plano" da skill `squad`) antes de qualquer build.
+6. Carregue a skill `squad` e continue do passo seguinte, no mesmo modo e na mesma iteração.

@@ -2,7 +2,7 @@
 
 Um time de 11 agentes do Claude Code para projetos de dados. Você descreve a tarefa; eles entendem as regras, planejam, escrevem SQL, infraestrutura e agendamento, testam, revisam e deixam tudo num branch para você aprovar.
 
-Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airflow, Terraform…), porque os comandos do seu projeto ficam num arquivo de configuração, e não dentro dos agentes.
+Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airflow, Terraform, Power BI…), porque os comandos do seu projeto ficam num arquivo de configuração, e não dentro dos agentes.
 
 ![Painel ao vivo com os agentes trabalhando](docs/painel.png)
 
@@ -12,6 +12,7 @@ Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airfl
 - [Claude Code](https://code.claude.com/docs) instalado e com login feito, por assinatura ou chave de API
 - Python 3 e Git
 - As ferramentas que o seu projeto já usa (dbt, Terraform, CLI do banco…)
+- Opcional: [GitHub CLI](https://cli.github.com), para criar o PR com um clique
 
 ### 2. Baixe o Data Squad
 Numa pasta qualquer, **fora** do seu projeto:
@@ -46,7 +47,15 @@ E peça:
 /squad-init
 ```
 
-Ele descobre a sua stack e preenche o `.squad/project.md` com os comandos de build e de teste. Leia esse arquivo: é ele que diz o que é desenvolvimento, o que é produção e quais comandos os agentes podem rodar. Depois, guarde a configuração:
+Ele olha o repositório e pergunta só o que falta: ferramentas, quem lê os dados, o que é produção e os links para o painel. Com isso, preenche o `.squad/project.md`. Leia esse arquivo: é ele que diz quais comandos os agentes podem rodar.
+
+| Você usa | O que acontece |
+|---|---|
+| **Airflow** | Os agentes escrevem e validam as DAGs. Disparar e ativar continua com você |
+| **Power BI** | Salve o relatório como projeto (`.pbip`), no repositório. O squad avisa quais páginas e medidas quebram com uma mudança, e pode escrever medidas. Com `.pbix`, ele não consegue ler |
+| **Databricks** | Os agentes escrevem notebooks, SQL e jobs. Publicar e executar é bloqueado até você liberar |
+
+Depois, guarde a configuração:
 
 ```bash
 git add .claude .squad .gitignore
@@ -66,22 +75,24 @@ Passe uma ata, um documento ou o texto direto. Ele pergunta o que estiver ambíg
 /squad Criar a tabela de vendas diárias por loja, sem contar pedidos cancelados, e agendar a carga para as 6h
 ```
 
-O squad cria um branch `squad/...`, trabalha nele e só para se precisar de uma decisão sua.
+O squad cria um branch `squad/...`. Nas tarefas médias e grandes, ele mostra o plano com o custo estimado e **só constrói depois do seu ok**. Depois disso, só para se precisar de uma decisão sua.
 
 ### 7. Acompanhe pelo painel
-Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder.
+Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder. As perguntas do squad aparecem lá, com botões; se a página não estiver visível, elas aparecem no terminal.
 
 Se fechar a página, `/painel` abre de novo. Se preferir que ele não abra sozinho, ponha `- painel_automatico: nao` no `.squad/project.md`.
 
 ### 8. Revise e aprove
-O resultado fica no branch, com um commit por iteração. O resumo está em `.squad/runs/<run>/99-final.md`. Se gostou:
+No fim, clique em **Revisar entrega** no painel: ele mostra o resumo, os riscos, o que falta você fazer e cada arquivo mudado. Se gostou, **Criar PR no GitHub** envia o branch e abre o PR.
+
+Sem GitHub, ou se preferir o terminal:
 
 ```bash
 git switch main
 git merge squad/<nome-do-branch>
 ```
 
-Nada é enviado ao GitHub nem publicado em produção: isso é sempre com você.
+Os agentes nunca enviam nada ao GitHub nem publicam em produção: isso é sempre com você.
 
 ## Antes de usar
 - **Custo:** sai do seu plano do Claude ou da sua chave de API. Tarefas grandes, com vários agentes, gastaram de US$ 13 a 29 e de 35 a 70 minutos nas medições. Tarefas pequenas chamam menos agentes. Ao fim de cada iteração, o squad confere o gasto e para se passou do `orcamento_run_usd` do `project.md` (padrão: US$ 25, sem contar a conversa do líder).
@@ -107,6 +118,7 @@ Nada é enviado ao GitHub nem publicado em produção: isso é sempre com você.
 |---|---|
 | `/squad` não aparece | Abra o Claude Code na raiz do projeto em que você instalou |
 | "Árvore git suja" ao começar | Faça commit das suas mudanças e tente de novo |
+| O squad parou e não diz nada | Veja o painel: pode haver uma pergunta esperando no topo da página |
 | Comando bloqueado pelo squad | É a trava de segurança. Se for falso alarme, ajuste `.squad/guardrails.json` |
 | A sessão caiu no meio | Abra o Claude Code de novo e rode `/squad-retomar` |
 

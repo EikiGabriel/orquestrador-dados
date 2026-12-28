@@ -15,7 +15,7 @@ Material do usuário: $ARGUMENTS
    - as regras criadas ou alteradas (ID e título);
    - a **tabela de cobertura** dos 10 temas: dinheiro, moeda, datas e prazo, terceiros, eventos tardios, registros que não se encaixam, escopo, conflitos, segredos, código existente;
    - os **conflitos**;
-   - as **perguntas**, numeradas, cada uma com nível (A ou B) e a opção recomendada, para o usuário responder de uma vez;
+   - as **perguntas**, pela ferramenta AskUserQuestion: até 4 por chamada (as A primeiro; se houver mais, chame de novo), a pergunta começando com o ID e explicando o tema sozinha, a opção recomendada primeiro, com `(Recomendado)` no label. Sem a ferramenta, liste em texto, numeradas, com nível (A ou B) e a recomendada;
    - as linhas `VISTO:` (riscos no código existente), que viram item com dono no próximo `/squad`.
 4. Se o usuário responder, chame o `regras-negocio` em INGERIR de novo, só com as respostas. É um agente novo, não continuação do anterior.
 

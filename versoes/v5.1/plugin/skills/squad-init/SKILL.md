@@ -26,7 +26,7 @@ Use Glob, Grep e Read, sem alterar nada.
 
 - **IaC:** `*.tf`, `terragrunt.hcl`, `Pulumi.*`, `cdk.json`, Helm/K8s.
 - **Engine e dialeto:** `profiles.yml`, connection strings, imports (`bigquery`, `snowflake`, `psycopg`, `duckdb`, `sqlite3`, `pyspark`).
-- **Transformação:** `dbt_project.yml`, `sqlmesh`, `sql/`, `models/`.
+- **Transformação:** `dbt_project.yml`, `sqlmesh`, `sql/`, `models/`. Com dbt, rode `python3 .squad/bin/squad_dbt.py mapa` e `verificar`, e veja os **nomes** dos targets (`grep -nE "^\s+(target|type|schema|dataset):" profiles.yml`; nunca imprima o arquivo inteiro, que pode ter senha). O `profiles.yml` pode estar em `~/.dbt/`: aí pergunte o nome do target de dev.
 - **Orquestração:** `dags/`/`airflow`, `definitions.py` (Dagster), `@flow` (Prefect), `*.asl.json`, `databricks.yml`, cron, `schedule:` em CI.
   - Há orquestrador de verdade: `modo_eng_orquestracao: COMPLETO`.
   - Só cron, CI, manual ou nenhum: `LEVE` (o agente não entra; a varredura e a segurança cobrem).
@@ -45,6 +45,14 @@ Só pergunte pelo que se aplica: sem orquestrador nem ferramenta web, não há l
 
 O que cada resposta muda:
 - **Airflow e parecidos:** `orquestrador`, `modo_eng_orquestracao: COMPLETO`, `pasta_dags` e o gate `orq.validate`. Se não há DAG no repositório, pergunte onde elas ficam.
+- **dbt:** `Transformação: dbt` e os gates abaixo, com o target de **dev** explícito em todos (troque `dev` pelo nome real; em subpasta, acrescente `--project-dir <pasta>` aos comandos do dbt):
+  - `data.build`: `dbt build --target dev`; com seeds ou incrementais, `dbt build --full-refresh --target dev`;
+  - `data.test`: `dbt test --target dev`; `data.test.adv`: `dbt test --select path:tests/adversarial --target dev`;
+  - `data.query`: `python3 .squad/bin/squad_dbt.py consultar --target dev`;
+  - `dbt.check`: `python3 .squad/bin/squad_dbt.py verificar`;
+  - `adv.exec_sql`: o dbt não executa SQL avulso de escrita. Use o cliente do banco (`duckdb`, `psql`, `bq query`…), se houver, ou deixe sem o gate: as mutações ficam NÃO VERIFICADO.
+
+  O dbt costuma ficar num ambiente virtual: se `dbt` não está no PATH, a pessoa precisa ativar o ambiente antes de abrir o Claude Code. Os marcadores de produção incluem os outros targets do `profiles.yml`.
 - **Power BI:** `ferramenta_bi: powerbi`, `pasta_bi` e, se há `.pbip`, o gate `bi.check`. Só `.pbix`, ou nada no repositório: explique que o squad não enxerga o relatório até ele ser salvo como projeto (Power BI Desktop: Arquivo > Salvar como > `.pbip`) e registre-o como consumidor.
 - **Consumidores:** `Consumidores dos dados` no `project.md`.
 - **Produção:** linha `prod` da tabela de ambientes e proposta de marcador no passo 5.

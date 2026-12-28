@@ -51,6 +51,7 @@ Ele olha o repositório e pergunta só o que falta: ferramentas, quem lê os dad
 
 | Você usa | O que acontece |
 |---|---|
+| **dbt** | Os agentes escrevem modelos, testes e `.yml` no estilo do projeto e rodam `dbt build` só em dev. Antes de mudar um modelo, o squad lista o que depende dele, até a página do Power BI. Se o dbt fica num ambiente virtual, ative-o antes de abrir o Claude Code |
 | **Airflow** | Os agentes escrevem e validam as DAGs. Disparar e ativar continua com você |
 | **Power BI** | Salve o relatório como projeto (`.pbip`), no repositório. O squad avisa quais páginas e medidas quebram com uma mudança, e pode escrever medidas. Com `.pbix`, ele não consegue ler |
 | **Databricks** | Os agentes escrevem notebooks, SQL e jobs. Publicar e executar é bloqueado até você liberar |

@@ -350,7 +350,8 @@ def area(path, cfg):
         return "testes"
     if p.startswith(docs) or p.endswith((".md", ".txt")):
         return "docs"
-    if p.endswith((".sql", ".tmdl", ".bim")) or p.startswith(("sql/", "models/")):
+    if p.endswith((".sql", ".tmdl", ".bim")) or p.startswith(("sql/", "models/")) \
+            or re.search(r"(^|/)(models|macros|snapshots|seeds)/", p):
         return "dados"
     if p.endswith((".ini", ".env", ".yaml", ".yml", ".toml", ".cfg", ".json")):
         return "config"

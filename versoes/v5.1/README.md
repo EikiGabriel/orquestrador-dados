@@ -162,6 +162,15 @@ Estimativa para o mesmo cenário: de US$ 37 para **US$ 22–25**, com os mesmos 
 ```
 No plugin, todos com o prefixo `data-squad:`. Alternativa: `claude --agent lider` (no plugin, `data-squad:lider`).
 
+## dbt
+```bash
+python3 .squad/bin/squad_dbt.py mapa                             # modelos, fontes, testes e exposures
+python3 .squad/bin/squad_dbt.py impacto stg_vendas --coluna valor  # o que depende, até a página do Power BI
+python3 .squad/bin/squad_dbt.py verificar                        # ref() e source() quebrados (gate dbt.check)
+echo "SELECT COUNT(*) FROM fct_vendas" | python3 .squad/bin/squad_dbt.py consultar --target dev
+```
+Só `consultar` precisa do dbt instalado. A linhagem entre modelos vem dos `ref()` e `source()` escritos no código; nomes montados por macro ou variável não aparecem. A de coluna é por texto e serve para dizer o que conferir. Modelos de pacotes (`packages.yml`) não são lidos.
+
 ## Power BI
 O squad lê projetos salvos como `.pbip` (Power BI Desktop: Arquivo > Salvar como > Projeto do Power BI). O `.pbix` é binário e não dá para ler.
 ```bash

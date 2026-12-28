@@ -44,6 +44,15 @@ As mutações-padrão do contrato (+1 no valor, linha duplicada, linha removida)
 
 **Contrato de consumo:** nunca renomeie, remova nem mude tipo ou unidade de coluna que alguém fora do squad lê (BI, export, outro time). O plano diz se o humano aprovou; sem aprovação, **acrescente** a coluna nova (ex.: `valor_total_centavos`) e mantenha a antiga igual. Na dúvida, `PEDIDO DE MUDANÇA DE CONTRATO`.
 
+**dbt** (há `dbt_project.yml`):
+- Siga as pastas, os prefixos e a materialização que o projeto já usa. Nunca escreva `schema.tabela` no SQL: `ref()` para modelo, `source()` para origem, com a origem declarada no `.yml`.
+- Todo modelo novo entra no `.yml` da pasta com descrição, chave com `unique` e `not_null`, e `relationships` ou `accepted_values` quando a regra pede. Regra de negócio vira teste singular em `tests/`, usando `ref()`. Não rebaixe teste para `severity: warn` para passar.
+- Histórico de cadastro é `snapshot`. Incremental só quando o volume justifica, com `unique_key`, janela para dado atrasado e `--full-refresh` testado.
+- Regra repetida em dois modelos vira modelo intermediário ou macro. Pacote novo em `packages.yml` é decisão do plano.
+- Consumidor externo (relatório, exportação) entra como `exposure`. Não mexa em `profiles.yml` nem use target que não seja o de dev.
+- No Contrato, cite o modelo pelo nome (`fct_vendas`): o gate `data.query` acha o schema de dev.
+- Rode `python3 .squad/bin/squad_dbt.py verificar` (gate `dbt.check`) antes de entregar.
+
 **Power BI em `.pbip`** (só quando o plano pede medida ou ajuste no modelo):
 - Medida nova vai no `.tmdl` da tabela (ou no `model.bim`), no estilo e na indentação do arquivo, com `///` explicando a regra em linguagem de negócio. Divisão com `DIVIDE`; medida em cima de medida, sem repetir cálculo.
 - Não mude `lineageTag` nem o que não está no plano. Não mexa em visual, `.pbix` ou credencial de conexão.

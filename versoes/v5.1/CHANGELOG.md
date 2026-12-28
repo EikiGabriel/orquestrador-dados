@@ -1,6 +1,7 @@
 # Histórico do Data Squad
 
 ## v5.1 (2026-12-25): painel ao vivo
+- **dbt (2026-12-28):** `squad_dbt.py` lê o projeto sem precisar do dbt instalado: `mapa`, `impacto` (modelos, testes, exposures e, com `.pbip`, as páginas do Power BI no fim da cadeia) e `verificar` (gate `dbt.check`). `consultar` roda um SELECT em dev pelo `dbt show`, trocando o nome do modelo por `ref()`. O `/squad-init` preenche os gates, o explorador usa a linhagem e o eng-dados segue o estilo do dbt.
 - **Configuração guiada, aprovação e entrega (2026-12-28):**
   - `/squad-init` pergunta ferramentas, consumidores, produção e links, com o que achou no repositório como recomendação;
   - **Power BI:** `squad_powerbi.py` lê projetos `.pbip` (TMDL, `model.bim`, PBIR e `report.json`): `mapa`, `impacto` e `verificar` (gate `bi.check`). O explorador lista medidas, páginas e visuais que quebram; o eng-dados escreve medidas;

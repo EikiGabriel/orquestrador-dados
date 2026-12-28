@@ -53,7 +53,7 @@ O que cada resposta muda:
   - `adv.exec_sql`: o dbt não executa SQL avulso de escrita. Use o cliente do banco (`duckdb`, `psql`, `bq query`…), se houver, ou deixe sem o gate: as mutações ficam NÃO VERIFICADO.
 
   O dbt costuma ficar num ambiente virtual: se `dbt` não está no PATH, a pessoa precisa ativar o ambiente antes de abrir o Claude Code. Os marcadores de produção incluem os outros targets do `profiles.yml`.
-- **Power BI:** `ferramenta_bi: powerbi`, `pasta_bi` e, se há `.pbip`, o gate `bi.check`. Só `.pbix`, ou nada no repositório: explique que o squad não enxerga o relatório até ele ser salvo como projeto (Power BI Desktop: Arquivo > Salvar como > `.pbip`) e registre-o como consumidor.
+- **Power BI:** `ferramenta_bi: powerbi`, `pasta_bi` e, se há algum desses arquivos, o gate `bi.check`. `.pbix`: o squad lê as páginas; para ler também as medidas e a origem, falta a biblioteca `python3 -m pip install pbixray` (proponha, com o ok do usuário). Avise que o `.pbix` leva os dados junto: sugira `*.pbix` no `.gitignore` se o repositório for compartilhado. Para o squad **escrever** medidas, o relatório precisa ser salvo como projeto (Power BI Desktop: Arquivo > Salvar como > `.pbip`). Nada no repositório: registre como consumidor que o squad não enxerga.
 - **Consumidores:** `Consumidores dos dados` no `project.md`.
 - **Produção:** linha `prod` da tabela de ambientes e proposta de marcador no passo 5.
 - **Links:** seção "Links do ambiente", uma linha `- Rótulo: https://…` por link. Apague as linhas de exemplo que sobrarem.

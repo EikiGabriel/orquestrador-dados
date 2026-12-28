@@ -46,7 +46,7 @@ Cada agente roda os gates da sua área. `obrigatório = sim` reprova a iteraçã
 | sec.secrets | <PREENCHER: ex.: gitleaks detect --no-banner --redact> | seguranca | não |
 | sec.code | <PREENCHER: ex.: semgrep --config auto --error> | seguranca | não |
 | dbt.check | <PREENCHER se houver projeto dbt: python3 .squad/bin/squad_dbt.py verificar> | eng-dados | sim (se houver dbt) |
-| bi.check | <PREENCHER se houver projeto .pbip no repositório: python3 .squad/bin/squad_powerbi.py verificar> | eng-dados | sim (se houver .pbip) |
+| bi.check | <PREENCHER se houver Power BI no repositório (.pbip, .pbit ou .pbix): python3 .squad/bin/squad_powerbi.py verificar> | eng-dados | sim (se houver Power BI) |
 | orq.validate | <PREENCHER se modo COMPLETO: ex.: python -c "from airflow.models import DagBag; d=DagBag('dags', include_examples=False); assert not d.import_errors, d.import_errors" · dagster definitions validate> | eng-orquestracao | sim (COMPLETO) |
 | orq.test | <PREENCHER se houver: ex.: pytest tests/dags -q> | eng-orquestracao | não |
 | finops.estimate | <PREENCHER se houver: ex.: bq query --dry_run --use_legacy_sql=false --format=json "<sql>" · infracost breakdown --path infra> | /finops | não (sob demanda) |

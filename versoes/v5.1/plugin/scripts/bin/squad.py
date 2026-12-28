@@ -36,10 +36,12 @@ from collections import Counter, defaultdict  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import squad_conferencia as C  # noqa: E402
 import squad_estimativa as E  # noqa: E402
 import squad_finops as F  # noqa: E402
 import squad_git as G  # noqa: E402
 import squad_ledger as L  # noqa: E402
+import squad_memoria as M  # noqa: E402
 
 try:
     import squad_segredos  # noqa: E402  (copiado de scripts/hooks pelo setup)
@@ -69,6 +71,7 @@ REPORT_MAP = {  # prefixo do arquivo -> (stage do ledger, agente)
     "04-seguranca": ("seguranca", "seguranca"), "04-regras": ("regras", "regras-negocio"),
     "04-adversarial": ("adversarial", "script-adversarial"),
     "04-orquestracao": ("orquestracao", "eng-orquestracao"),
+    "05-conferencia": ("conferencia-final", "script-conferencia-final"),
     "04-finops": ("finops", "finops"), "05-revisao": ("revisao", "revisor"),
     "01-varredura": ("varredura", "script-varredura"), "04-conferencia": ("conferencia", "script-conferencia"),
     "04-entrega": ("entrega", "script-entrega"),
@@ -190,7 +193,7 @@ def set_estado(run, **changes):
     changes = {k: v for k, v in changes.items() if v is not None}
     est.update(changes)
     est["atualizado_em"] = L.now()
-    est.setdefault("historico", []).append({"ts": est["atualizado_em"], **changes})
+    est.setdefault("historico", []).append({"ts": est["atualizado_em"], **{k: v for k, v in changes.items() if k != "conferencia"}})
     L.write_estado(run, est)
     return est
 
@@ -316,6 +319,8 @@ def cmd_passo(a):
                 print(f"  - {f}")
             sys.exit(4)
         est = L.read_estado(a.run) or {}
+        if est.get("aprovacao") != "aprovado":  # depois do sim, mexer no plano não alarga mais o escopo
+            set_estado(a.run, escopo=C.escopo(ler(os.path.join(run_dir(a.run), "02-plano.md"))))
         if a.iter == 1 and est.get("aprovacao") != "aprovado" and precisa_aprovar(projeto()[1], modo):
             pedir = E.estimar(a.run, modo, ler(os.path.join(run_dir(a.run), "02-plano.md")))
             set_estado(a.run, aprovacao="pendente", estimativa=pedir)
@@ -555,6 +560,11 @@ def validar_plano(run, modo):
         linhas = [l for l in (m.group(1).splitlines() if m else []) if l.strip().startswith("|") and not re.match(r"^\|\s*[-:|\s]+\|?\s*$", l)]
         if len(linhas) - 1 < 3:  # menos o cabeçalho
             faltas.append("falta a tabela '## Modos de falha' com pelo menos 3 cenários (cenário | comportamento esperado | teste | dono)")
+        globs = C.escopo(texto)
+        if not globs:
+            faltas.append("falta o bloco <!-- squad:escopo --> com os arquivos de cada dono (uma linha 'eng-dados: sql/vendas/**, tests/**')")
+        elif C.largo(globs):
+            faltas.append(f"escopo sem limite ({', '.join(C.largo(globs))}): cite as pastas ou arquivos que vão mudar")
     var = resumo(os.path.join(run_dir(run), "01-varredura-iter1.md")) is not None
     if var:
         ids = re.findall(r"\|\s*(VAR-\d+)\s*\|\s*ALTA", ler(os.path.join(run_dir(run), "01-varredura-iter1.md")))
@@ -659,6 +669,7 @@ def checar_entrega(run, it):
         probs.append(("ALTA", "entrega-fora-do-build", "o gate data.build falha: a entrega não se reproduz com o comando declarado", ["eng-dados"]))
         return probs, nv, linhas, cmds
     cmds["ok"] += 1
+    set_estado(run, build_ok=impressao())
     for i in itens:
         nome = re.sub(r"\s*\(.*$", "", i["objeto"]).strip()
         cols = ", ".join(i["colunas"])
@@ -798,7 +809,8 @@ def cmd_adversarial(a):
                 linhas.append((f"mutacao:{nome}", "suíte completa", rc_t, ["DETECTADA" if detectada else "NÃO DETECTADA"]))
                 if not detectada:
                     nao_detectadas.append(nome)
-            sh(build)  # restaura o dev
+            rc, _ = sh(build)  # restaura o dev
+            set_estado(a.run, build_ok=impressao() if rc == 0 else "")
     status = "CONCLUIDO" if not nv else "CONCLUIDO_COM_LACUNAS"
     cats = (["regra-violada"] if falhas_adv else []) + (["teste-fraco"] if nao_detectadas else [])
     md = [f"## adversarial (script) | run {a.run} | iter {a.iter}", f"STATUS: {status}", "",
@@ -820,6 +832,174 @@ def cmd_adversarial(a):
         fh.write(sem_segredos("\n".join(md)))
     print(f"ADVERSARIAL {status} | testes adversariais falhando: {falhas_adv} | mutações: {len(mutacoes)}, "
           f"não detectadas: {len(nao_detectadas)} | relatório: {os.path.relpath(path, ROOT)}")
+
+
+# ------------------------------------------------------ conferência final ----
+def livres():
+    """Pastas que não contam como mudança de código: registros do squad, docs e testes adversariais."""
+    _, cfg = projeto()
+    return (".squad/", pasta(cfg, "pasta_docs", "docs/squad/"), pasta(cfg, "pasta_testes_adversariais", "tests/adversarial/"))
+
+
+def impressao():
+    return C.impressao(ROOT, livres()[:2]) or ""
+
+
+def fora_do_plano(run):
+    """Arquivos mudados que o plano não previa e o humano ainda não aceitou, ou (None, motivo)."""
+    est = L.read_estado(run) or {}
+    globs, base = est.get("escopo") or C.escopo(ler(os.path.join(run_dir(run), "02-plano.md"))), (est.get("git") or {}).get("base")
+    if globs is None:
+        return None, "o plano não tem o bloco squad:escopo"
+    lista_arq = C.mudados(ROOT, base) if base else None
+    if lista_arq is None:
+        return None, "sem git, não dá para saber o que mudou"
+    ok = est.get("escopo_aceito") or {}
+    return [f for f in lista_arq if not f.startswith(livres()) and f not in ok and not any(C.casa(f, g) for g in globs)], None
+
+
+def conferencia(run, it):
+    """Roda a conferência, grava 05-conferencia-iterN.md e devolve {'falhas': [{id, dono, texto}], 'nv': [...]}."""
+    gates, cfg = projeto()
+    est = L.read_estado(run) or {}
+    modo = est.get("modo") or "G"
+    falhas, nv, linhas = [], [], []
+    antes = impressao()
+
+    def falha(dono, texto):
+        falhas.append({"id": f"CF-{it}{len(falhas) + 1:02d}", "dono": dono, "texto": texto})
+
+    build_falhou = False
+    for nome, cmd, dono in C.obrigatorios(ler(sq("project.md")), gates, cfg, modo):
+        if not comando_seguro(cmd):
+            falha(dono, f"gate {nome} cita marcador de produção e não foi executado")
+            linhas.append(f"| {nome} | recusado | cita produção |")
+            continue
+        if nome == "data.test.adv" and not C.tem_arquivo(os.path.join(ROOT, pasta(cfg, "pasta_testes_adversariais", "tests/adversarial/"))):
+            linhas.append(f"| {nome} | não se aplica | sem testes adversariais neste run |")
+            continue
+        falta = C.ferramenta_ausente(ROOT, cmd)
+        if falta:
+            nv.append(f"gate {nome}: `{falta}` não está instalado")
+            linhas.append(f"| {nome} | não verificado | falta {falta} |")
+            continue
+        if nome == "data.build" and antes and est.get("build_ok") == antes:
+            linhas.append(f"| {nome} | passou | já executado neste mesmo código |")
+            continue
+        if build_falhou and nome.startswith("data."):
+            nv.append(f"gate {nome}: não rodou porque o data.build falhou")
+            linhas.append(f"| {nome} | não verificado | o build falhou antes |")
+            continue
+        rc, out = sh(cmd)
+        fim = " ".join(l.strip() for l in sem_segredos(out).splitlines()[-4:] if l.strip())[-300:].replace("|", "/")
+        linhas.append(f"| {nome} | {'passou' if rc == 0 else 'FALHOU'} | exit {rc} {'' if rc == 0 else fim[:160]} |")
+        if rc != 0:
+            build_falhou = build_falhou or nome == "data.build"
+            falha(dono, f"gate {nome} falhou (exit {rc}): {fim}")
+        if nome == "data.build":
+            set_estado(run, build_ok=impressao() if rc == 0 else "")
+
+    texto_ca = ler(os.path.join(run_dir(run), "01-brief.md")) + "\n" + ler(os.path.join(run_dir(run), "02-plano.md"))
+    ids = C.cas(texto_ca)
+    base = (est.get("git") or {}).get("base")
+    adv = pasta(cfg, "pasta_testes_adversariais", "tests/adversarial/")
+    candidatos = [f for f in (C.mudados(ROOT, base) if base else None) or [] if not f.startswith(".squad/")] \
+        + [os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(os.path.join(ROOT, adv)) for f in fs]
+    testes = {f: ler(os.path.join(ROOT, f)) for f in candidatos if re.search(r"test|assert", f, re.I) and os.path.isfile(os.path.join(ROOT, f))}
+    relatos = [ler(os.path.join(run_dir(run), f)) for f in sorted(os.listdir(run_dir(run))) if re.match(r"03-.*\.md$", f)]
+    faltam = C.sem_prova(ids, relatos, testes, ROOT, gates)
+    for n, motivo in faltam.items():
+        dono = next((e for l in texto_ca.splitlines() if n in C.cas_da_linha(l) for e in C.ENGENHEIROS if e in l), "eng-dados")
+        falha(dono, f"CA-{n}: {motivo}")
+    if not ids:
+        nv.append("nenhum critério de aceite (CA-n) no brief nem no plano")
+    fora, motivo = fora_do_plano(run)
+    if motivo:
+        nv.append(motivo)
+    md = ["| Gate | Resultado | Detalhe |", "|---|---|---|"] + linhas + ["", f"Critérios de aceite com verificação: {len(ids) - len(faltam)} de {len(ids)}",
+          f"Arquivos fora do plano: {', '.join(fora) if fora else 'nenhum' if fora is not None else 'não verificado'}"]
+    if falhas:
+        md += ["", "## Falhas"] + [f"- {f['id']} | ALTA | {f['dono']} | {f['texto']}" for f in falhas]
+    if nv:
+        md += ["", "NÃO VERIFICADO:"] + [f"- {x}" for x in nv]
+    caminho = escrever_relatorio(run, f"05-conferencia-iter{it}.md", "conferência final", md, ["ALTA"] * len(falhas),
+                                 ["gate-falhando"] if falhas else [], {"ok": sum("| passou |" in l for l in linhas), "falha": len(falhas), "nv": len(nv)})
+    c = {"iter": it, "impressao": impressao(), "falhas": falhas, "nv": nv, "gates": linhas, "ca": [len(ids) - len(faltam), len(ids)], "relatorio": caminho}
+    set_estado(run, conferencia=c)
+    return c
+
+
+def conferencia_atual(run, it):
+    """A última conferência, se o código não mudou desde então; senão roda de novo."""
+    c = (L.read_estado(run) or {}).get("conferencia")
+    if c and c.get("iter") == it and c.get("impressao") and c["impressao"] == impressao():
+        return c
+    print("CONFERENCIA: " + ("o código mudou depois da última; rodando de novo" if c else "rodando os gates obrigatórios"), flush=True)
+    return conferencia(run, it)
+
+
+def lembrar(texto, recuo="    "):
+    for e in M.buscar(ROOT, texto, limite=2):
+        print(f"{recuo}JA_ACONTECEU {M.frase(e)}")
+
+
+def cmd_conferencia(a):
+    c = conferencia(a.run, a.iter)
+    fora, _ = fora_do_plano(a.run)
+    print(f"CONFERENCIA {'REPROVADA' if c['falhas'] else 'OK'} | critérios com verificação: {c['ca'][0]} de {c['ca'][1]} | relatório: {c['relatorio']}")
+    for f in c["falhas"]:
+        print(f"  FALHA {f['id']} ({f['dono']}): {f['texto']}")
+        lembrar(f["texto"])
+    for x in c["nv"]:
+        print(f"  NÃO VERIFICADO {x}")
+    for f in fora or []:
+        print(f"  FORA_DO_PLANO {f}")
+    chave = f"pre_revisao_iter{a.iter}"
+    if c["falhas"] and not (L.read_estado(a.run) or {}).get(chave):
+        set_estado(a.run, **{chave: 1})
+        print(f"PROXIMO: CORRIGIR_ANTES_DA_REVISAO ({', '.join(sorted({f['dono'] for f in c['falhas']}))}): chame só esses donos com as linhas "
+              "FALHA (agente novo) e rode conferencia de novo. Só 1 vez por iteração.")
+    elif fora:
+        print("PROXIMO: PERGUNTAR_ESCOPO: mostre os arquivos e o motivo ao humano. Aceitou: aceitar-escopo. Não aceitou: o dono desfaz.")
+    else:
+        print("PROXIMO: REVISAR (Passo 5)" + (": a conferência continua reprovando; o revisor abre ticket ALTA" if c["falhas"] else ""))
+
+
+def cmd_aceitar_escopo(a):
+    est = L.read_estado(a.run) or {}
+    aceitos = dict(est.get("escopo_aceito") or {}, **{f.replace("\\", "/"): a.motivo for f in a.arquivo})
+    set_estado(a.run, escopo_aceito=aceitos)
+    fora, _ = fora_do_plano(a.run)
+    print("ESCOPO: " + (f"ainda fora do plano: {', '.join(fora)}" if fora else "nada mais fora do plano. PROXIMO: REVISAR (Passo 5)"))
+
+
+# ------------------------------------------------------- memória de erros ----
+def recolher_erros(run, it):
+    """Grava na memória os blocos squad:erro dos relatórios da iteração."""
+    for f in sorted(os.listdir(run_dir(run))):
+        if not re.match(rf"0[345]-.*-iter{it}\.md$", f):
+            continue
+        for bloco in M.blocos(ler(os.path.join(run_dir(run), f))):
+            e, r = M.registrar(ROOT, bloco, run, L.now(), sem_segredos)
+            if e is None:
+                print(f"AVISO: {f} tem um bloco squad:erro incompleto ({r})")
+            elif r == "novo":
+                print(f"MEMORIA: {e['id']} gravado: {e['sintoma'][:100]}")
+            elif r == "voltou" and not e.get("trava"):
+                print(f"MEMORIA: {e['id']} voltou e não tem trava. Ponha no backlog um teste ou gate que pegue este erro: {e['sintoma'][:100]}")
+
+
+def cmd_erro(a):
+    if a.acao == "buscar":
+        achados = M.buscar(ROOT, a.texto or sys.stdin.read())
+        print("\n".join(M.frase(e) for e in achados) or "Nada parecido na memória de erros deste projeto.")
+    elif a.acao == "listar":
+        print("\n".join(M.frase(e) for e in M.ler(ROOT)) or "A memória de erros está vazia.")
+    else:
+        e, r = M.registrar(ROOT, vars(a), a.run or "manual", L.now(), sem_segredos)
+        if e is None:
+            sys.exit(f"não gravei: {r}")
+        print(f"{e['id']} {r}")
 
 
 # ---------------------------------------------------------- fim-iteracao ----
@@ -888,12 +1068,25 @@ def cmd_fim_iteracao(a):
     sem_resumo = [b for b, s in vistos if s == "SEM_RESUMO"]
     if sem_resumo:
         print("AVISO: relatórios sem bloco squad:resumo (métricas incompletas): " + ", ".join(sem_resumo))
+    recolher_erros(a.run, a.iter)
+    fora = []
+    if veredito.startswith("APROVADO") or (not altos and not veredito.startswith("BLOQUEADO")):
+        # o revisor opina; quem confirma que os gates passam no código entregue é o script
+        c = conferencia_atual(a.run, a.iter)
+        fora = fora_do_plano(a.run)[0] or []
+        print(f"CONFERENCIA: {'REPROVADA' if c['falhas'] else 'OK'} ({c['relatorio']})")
+        if c["falhas"]:
+            veredito = "REPROVADO_NA_CONFERENCIA"
+            altos = [{"id": f["id"], "dono": f["dono"], "sev": "alta", "origem": f["texto"]} for f in c["falhas"]]
     rs = riscos(rev.get("riscos"))
     sem_dono = [r["id"] for r in rs if r["incompleto"]]
     if rs:
         print("RISCOS ACEITOS: " + ", ".join(f"{r['id']} (dono {r['dono'] or '?'}, prazo {r['prazo'] or '?'})" for r in rs))
     if veredito.startswith("BLOQUEADO"):
         print("PROXIMO: PERGUNTAR_HUMANO (decisões listadas em " + os.path.relpath(rev_path, ROOT) + ")")
+    elif fora and not altos:
+        print(f"PROXIMO: PERGUNTAR_ESCOPO: arquivo(s) fora do plano: {', '.join(fora)}. Aceitou: aceitar-escopo e fim-iteracao de novo. "
+              "Não aceitou: o dono desfaz.")
     elif veredito.startswith("APROVADO") and sem_dono:
         print(f"PROXIMO: PERGUNTAR_HUMANO: risco aceito sem dono ou prazo ({', '.join(sem_dono)}); sem isso o run não fecha como aprovado")
     elif veredito.startswith("APROVADO"):
@@ -914,6 +1107,7 @@ def cmd_fim_iteracao(a):
             ja = [m for m in est.get("modelos", []) if m.get("agente") == dono and m.get("iter") == a.iter + 1]
             if ja:  # fim-iteracao rodado de novo (retomada): reaproveita a escolha
                 print(f"  {dono} (modelo {ja[-1]['modelo']}): " + ", ".join(f"{t['id']} [{t['sev'].upper()}] {t['origem']}" for t in ts))
+                lembrar(" ".join(t["origem"] for t in ts))
                 continue
             anterior = ultimo_modelo(a.run, dono)
             # retrabalho de ALTA/CRÍTICA: sobe um nível sobre o modelo anterior; sem histórico, dificuldade alta
@@ -921,6 +1115,7 @@ def cmd_fim_iteracao(a):
             est.setdefault("modelos", []).append({"ts": L.now(), "agente": dono, "dificuldade": "retrabalho",
                                                   "retrabalho": True, "modelo": modelo, "iter": a.iter + 1})
             print(f"  {dono} (modelo {modelo}): " + ", ".join(f"{t['id']} [{t['sev'].upper()}] {t['origem']}" for t in ts))
+            lembrar(" ".join(t["origem"] for t in ts))
         L.write_estado(a.run, est)
     if backlog:
         print("BACKLOG (não reabre iteração): " + ", ".join(f"{t['id']} [{t['sev'].upper()}]" for t in backlog))
@@ -988,6 +1183,13 @@ def escrever_final(run, est, veredito, rev, custo_txt):
           "", "## Tarefa", re.sub(r"^#+\s*", "", tarefa, flags=re.M) or "(sem 00-tarefa.md)", "", "## O que foi entregue"]
     itens = contrato(run)
     md += [f"- `{i['objeto']}`" + (f": {', '.join(i['colunas'])}" if i["colunas"] else "") for i in itens] or ["- veja o diff do branch"]
+    c = est.get("conferencia")
+    if c:
+        fora, _ = fora_do_plano(run)
+        md += ["", "## Conferência por script", "| Gate | Resultado | Detalhe |", "|---|---|---|"] + c["gates"]
+        md += ["", f"- Critérios de aceite com verificação: {c['ca'][0]} de {c['ca'][1]}"]
+        md += [f"- **FALHA** {f['texto']} (dono: {f['dono']})" for f in c["falhas"]] + [f"- Fora do plano, sem aceite: `{f}`" for f in fora or []]
+        md += [f"- Fora do plano, aceito por você: `{f}` ({m})" for f, m in (est.get("escopo_aceito") or {}).items()] + [f"- Não verificado: {x}" for x in c["nv"]]
     rs = riscos(rev.get("riscos"))
     textos = {p[0].strip(): p[3].strip() for p in (x.split(">") for x in (rev.get("riscos") or "").split(";")) if len(p) > 3}
     md += ["", "## Riscos aceitos"] + ([f"- **{r['id']}** {textos.get(r['id'], '')} (dono: {r['dono'] or '?'}, prazo: {r['prazo'] or '?'})" for r in rs] or ["- nenhum"])
@@ -1011,6 +1213,12 @@ def cmd_final(a):
     sem_dono = [r["id"] for r in rs if r["incompleto"]]
     if veredito.startswith("APROVADO") and sem_dono:
         veredito = "NAO_APROVADO_RISCO_SEM_DONO"
+    recolher_erros(a.run, it)
+    if veredito.startswith("APROVADO"):
+        c = conferencia_atual(a.run, it)
+        if c["falhas"] or fora_do_plano(a.run)[0]:
+            veredito = "NAO_APROVADO_CONFERENCIA"
+        est = L.read_estado(a.run) or est
     ledger_add(a.run, it, "final", "lider", veredito, modo=est.get("modo"))
     novos = promover_checklists()
     s = F.summarize(a.run)
@@ -1092,6 +1300,22 @@ def main():
     s.add_argument("--run", required=True)
     s.add_argument("--iter", type=int, required=True)
     s.set_defaults(func=cmd_adversarial)
+    s = sub.add_parser("conferencia", help="roda os gates obrigatórios, confere CA × teste e os arquivos do plano")
+    s.add_argument("--run", required=True)
+    s.add_argument("--iter", type=int, required=True)
+    s.set_defaults(func=cmd_conferencia)
+    s = sub.add_parser("aceitar-escopo", help="registra que o humano aceitou arquivos fora do plano")
+    s.add_argument("--run", required=True)
+    s.add_argument("--arquivo", action="append", required=True)
+    s.add_argument("--motivo", required=True)
+    s.set_defaults(func=cmd_aceitar_escopo)
+    s = sub.add_parser("erro", help="memória de erros: buscar <mensagem> | listar | registrar")
+    s.add_argument("acao", choices=["buscar", "listar", "registrar"])
+    s.add_argument("texto", nargs="?")
+    s.add_argument("--run")
+    for campo in M.CAMPOS:
+        s.add_argument("--" + campo)
+    s.set_defaults(func=cmd_erro)
     s = sub.add_parser("fim-iteracao")
     s.add_argument("--run", required=True)
     s.add_argument("--iter", type=int, required=True)

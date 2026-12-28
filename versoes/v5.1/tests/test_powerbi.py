@@ -2,7 +2,10 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
+import zipfile
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin", "scripts", "bin"))
@@ -138,6 +141,84 @@ class Antigos(Base):
         self.grava("velho.pbix", "x")
         d = P.carregar(self.r)
         self.assertEqual((len(d["avisos"]), d["modelos"], len(d["pbix"])), (1, [], 1))
+
+
+MODELO = {"model": {"tables": [{"name": "T", "columns": [{"name": "a", "sourceColumn": "a"}], "measures": [{"name": "M", "expression": "SUM(T[a])"}],
+          "partitions": [{"source": {"expression": 'Sql.Database("s","d"){[Schema="dbo",Item="pedidos"]}[Data]'}}]}]}}
+CFG = json.dumps({"singleVisual": {"visualType": "card", "prototypeQuery": {"From": [{"Name": "t", "Entity": "T"}],
+                  "Select": [{"Measure": {"Expression": {"SourceRef": {"Source": "t"}}, "Property": "M"}}]}}})
+LAYOUT = {"sections": [{"displayName": "P1", "visualContainers": [{"config": CFG}]}]}
+
+
+class Quadro(list):
+    """O pedaço de DataFrame que o leitor usa."""
+    def to_dict(self, _):
+        return list(self)
+
+
+class PbixFalso:
+    tables = ["T", "Calc"]
+    schema = Quadro([{"TableName": "T", "ColumnName": "a"}, {"TableName": "Calc", "ColumnName": "k"}, {"TableName": "H$T (1)$a (2)", "ColumnName": "POS"}])
+    tmschema_columns = Quadro([{"TableName": "T", "Name": "a", "SourceColumn": "a", "Expression": float("nan")},
+                               {"TableName": "T", "Name": "RowNumber-26", "SourceColumn": None, "Expression": None},
+                               {"TableName": "H$T (1)$a (2)", "Name": "POS", "SourceColumn": None, "Expression": None}])
+    dax_measures = Quadro([{"TableName": "T", "Name": "M", "Expression": "SUM(T[a]) + MAX(Calc[k])"}])
+    power_query = Quadro([{"TableName": "T", "Expression": 'let x = Fonte{[Schema="dbo",Item="pedidos"]}[Data] in x'}])
+    relationships = Quadro([{"FromTableName": "T", "FromColumnName": "a", "ToTableName": "Calc", "ToColumnName": "k"}])
+    m_parameters = Quadro()
+
+    def __init__(self, caminho):
+        if "ruim" in caminho:
+            raise KeyError("formato novo")
+
+    def close(self):
+        pass
+
+
+class Pacotes(Base):
+    def pacote(self, nome, **partes):
+        with zipfile.ZipFile(os.path.join(self.r, nome), "w") as z:
+            for n, c in partes.items():
+                z.writestr(n.replace("__", "/"), c if isinstance(c, bytes) else json.dumps(c).encode("utf-16-le"))
+        return P.carregar(self.r)
+
+    def com_biblioteca(self, falsa):
+        spec = types.SimpleNamespace() if falsa else None
+        for a in (mock.patch.object(P.importlib.util, "find_spec", lambda _: spec),
+                  mock.patch.dict(sys.modules, {"pbixray": types.SimpleNamespace(PBIXRay=PbixFalso)})):
+            a.start()
+            self.addCleanup(a.stop)
+
+    def test_pbit_traz_o_modelo_inteiro_sem_biblioteca(self):
+        self.com_biblioteca(False)
+        d = self.pacote("V.pbit", DataModelSchema=MODELO, Report__Layout=LAYOUT)
+        i = P.impacto(d, "dbo.pedidos", "a")[0]
+        self.assertEqual((i["medidas"][0][0], i["visuais"], d["notas"]), ("T[M]", [("V", "P1", "card", ["T[M]"])], []))
+        self.assertEqual(P.verificar(d), [])
+
+    def test_pbix_com_biblioteca(self):
+        self.com_biblioteca(True)
+        d = self.pacote("V.pbix", DataModel=b"x", Report__Layout=LAYOUT)
+        self.assertEqual(set(d["modelos"][0]["tabelas"]), {"T", "Calc"})
+        self.assertEqual(P.impacto(d, "dbo.pedidos", "a")[0]["visuais"], [("V", "P1", "card", ["T[M]"])])
+        self.assertEqual(P.verificar(d), [])
+
+    def test_pbix_parcial_diz_que_e_parcial(self):
+        for falsa, nome, motivo in ((False, "V.pbix", "pip install pbixray"), (True, "ruim.pbix", "não conseguiu ler")):
+            with self.subTest(nome):
+                self.com_biblioteca(falsa)
+                d = self.pacote(nome, DataModel=b"x", Report__Layout=LAYOUT)
+                m = next(m for m in d["modelos"] if m["pasta"].endswith(nome))
+                self.assertTrue(m["parcial"])
+                self.assertIn(motivo, "".join(d["notas"]))
+                self.assertTrue(P.impacto({**d, "modelos": [m]}, "dbo.T")[0]["parcial"])
+
+    def test_modelo_na_nuvem_e_pbip_ao_lado(self):
+        self.assertIn("publicado na nuvem", self.pacote("N.pbix", Report__Layout=LAYOUT)["notas"][0])
+        self.grava("V.SemanticModel/model.bim", MODELO)
+        d = self.pacote("V.pbix", DataModel=b"x", Report__Layout=LAYOUT)
+        self.assertEqual(sorted(m["nome"] for m in d["modelos"]), ["N", "V"])
+        self.assertIn("usei a versão .pbip", "".join(d["notas"]))
 
 
 if __name__ == "__main__":

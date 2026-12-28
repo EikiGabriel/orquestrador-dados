@@ -173,9 +173,14 @@ def is_exempt(segment, exempt_prefixes):
 
 PAINEL_HUMANO = re.compile(r"/api/(pr|mensagem|resposta|retomada)\b|\.squad/painel/(perguntas|mensagens|entregues)")
 
+# o líder registra a decisão depois de perguntar ao humano; um subagente não fala com o humano
+DECISAO_HUMANA = re.compile(r"squad\.py[\"']?\s+(aprovar|aceitar-escopo)\b")
 
-def check(command, rules):
+
+def check(command, rules, subagente=False):
     """Motivo do bloqueio ou None."""
+    if subagente and DECISAO_HUMANA.search(command):
+        return "Aprovar o plano e aceitar arquivo fora dele é decisão do humano, pelo líder. Diga no relatório o que precisa e por quê."
     if PAINEL_HUMANO.search(command):
         return "Responder perguntas, mandar mensagem e criar PR pelo painel é só do humano."
     tools = rules.get("prod_execution_tools", [])
@@ -218,7 +223,7 @@ def main():
     root = project_dir(payload)
     if not command.strip() or not squad_ativo(root):
         sys.exit(0)
-    reason = check(command, load_rules(root))
+    reason = check(command, load_rules(root), subagente=bool(payload.get("agent_id")))
     if reason:
         append_event(root, {"event": "GuardBlock", "session_id": payload.get("session_id"),
                             "agent": agent_name(payload), "agent_id": payload.get("agent_id"),

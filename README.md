@@ -53,7 +53,7 @@ Ele olha o repositório e pergunta só o que falta: ferramentas, quem lê os dad
 |---|---|
 | **dbt** | Os agentes escrevem modelos, testes e `.yml` no estilo do projeto e rodam `dbt build` só em dev. Antes de mudar um modelo, o squad lista o que depende dele, até a página do Power BI. Se o dbt fica num ambiente virtual, ative-o antes de abrir o Claude Code |
 | **Airflow** | Os agentes escrevem e validam as DAGs. Disparar e ativar continua com você |
-| **Power BI** | Salve o relatório como projeto (`.pbip`), no repositório. O squad avisa quais páginas e medidas quebram com uma mudança, e pode escrever medidas. Com `.pbix`, ele não consegue ler |
+| **Power BI** | O squad avisa quais páginas e medidas quebram com uma mudança. Lê `.pbip`, `.pbit` e `.pbix` (neste, rode antes `python3 -m pip install pbixray`). Para ele escrever medidas, salve como projeto (`.pbip`). O `.pbix` leva os dados junto: não o publique |
 | **Databricks** | Os agentes escrevem notebooks, SQL e jobs. Publicar e executar é bloqueado até você liberar |
 
 Depois, guarde a configuração:
@@ -98,6 +98,7 @@ git merge squad/<nome-do-branch>
 Os agentes nunca enviam nada ao GitHub nem publicam em produção: isso é sempre com você.
 
 ## Antes de usar
+- **Aprovado quer dizer testado:** antes de fechar, um script roda de novo os testes e confere se só mudou o que estava no plano. Se algo falha, a entrega não sai como aprovada, mesmo que os agentes digam que está pronta. O script não avalia se a ideia é boa: isso é com você.
 - **Custo:** sai do seu plano do Claude ou da sua chave de API. Tarefas grandes, com vários agentes, gastaram de US$ 13 a 29 e de 35 a 70 minutos nas medições. Tarefas pequenas chamam menos agentes. Ao fim de cada iteração, o squad confere o gasto e para se passou do `orcamento_run_usd` do `project.md` (padrão: US$ 25, sem contar a conversa do líder).
 - **Segurança:** os agentes são impedidos de fazer `push`, `terraform apply`, deploy, apagar bancos e mexer em produção. São travas contra acidente, não garantia: dê ao Claude Code **só credenciais de desenvolvimento**.
 - **Databricks, Airflow e parecidos:** publicar e executar jobs também é bloqueado por padrão. Para liberar em desenvolvimento, edite `.squad/guardrails.json`.

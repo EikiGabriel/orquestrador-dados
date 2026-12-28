@@ -372,8 +372,7 @@ def powerbi(raiz, relacoes, coluna):
                 out.append(f"{x['modelo']} lê {r}, mas não carrega uma coluna chamada {coluna}: confira")
                 continue
             out.append(f"{x['modelo']} lê {r} | medidas: {', '.join(medidas) or 'nenhuma'} | páginas: {', '.join(paginas) or 'nenhuma'}")
-    if dados["pbix"]:
-        out.append(f"há {len(dados['pbix'])} .pbix, que não dá para ler")
+    out += [f"leitura parcial de {os.path.basename(m['pasta'])}: medidas e origem não foram vistas" for m in dados["modelos"] if m["parcial"]]
     return out
 
 

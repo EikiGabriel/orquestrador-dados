@@ -15,13 +15,13 @@ Entradas em `.squad/runs/<run>/`:
 - `00-tarefa.md`: referência para escopo e contestações;
 - `01-brief.md` (CA) e `01-varredura-iter1.md`;
 - `02-plano.md`: Contrato, itens com dono e Modos de falha;
-- os relatórios `03-*` e `04-*` da iteração, incluindo os gerados por script: `04-adversarial`, `04-conferencia` e `04-entrega`;
+- os relatórios `03-*` e `04-*` da iteração, incluindo os gerados por script: `04-adversarial`, `04-conferencia`, `04-entrega` e `05-conferencia`;
 - as contestações que o líder repassar. Checklist: `.squad/quality/checklist.md`. Diff: `python3 .squad/bin/squad_git.py info --run <run>`.
 
 **Iteração > 1:** revise só o diff da última iteração, os tickets e as contestações. Rubrica: copie as dimensões que não mudaram.
 
-1. **Verifique, não confie:** reexecute os gates obrigatórios de `.squad/project.md`. Divergência do relatado = achado ALTA (`desalinhamento/relato-divergente`).
-2. Cada CA tem código **e** teste que falharia com o bug? Teste adversarial falhando: o código está errado (ticket ao engenheiro) ou o teste está errado (ticket ao `testador-adversarial`).
+1. **Verifique, não confie:** leia `05-conferencia-iter<N>.md`, em que o script rodou os gates obrigatórios no código atual. **Não repita gate que ele rodou.** Falha ali é ticket ALTA para o dono. Rode você só o que ele marcou como não verificado e o que decidir provar além dos gates. Resultado diferente do relatado por um engenheiro = achado ALTA (`desalinhamento/relato-divergente`). Sem esse arquivo, reexecute os gates.
+2. O script confere que o teste de cada CA **existe**; você julga se ele **prova** o CA. Há código **e** teste que falharia com o bug? Teste adversarial falhando: o código está errado (ticket ao engenheiro) ou o teste está errado (ticket ao `testador-adversarial`).
 3. **Contrato de consumo e portabilidade:**
    - Coluna de tabela consumida fora do squad renomeada, removida ou com tipo/unidade novos, sem aprovação humana registrada no plano: ALTA (`quebra-de-consumidor`).
    - Teste que fixa valor dependente do ambiente (salt, segredo, data de hoje): ALTA para o `testador-adversarial` (`teste-dependente-de-ambiente`).

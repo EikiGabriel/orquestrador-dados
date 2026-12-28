@@ -21,7 +21,7 @@ import subprocess  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 IGNORAR_SUJEIRA = (".squad/", "__pycache__/", ".claude/hooks/__pycache__")
 # nunca entram num checkpoint do squad, mesmo sem .gitignore
-NUNCA_COMMITAR = re.compile(r"(?i)(\.(db|sqlite3?|duckdb|duckdb\.wal|tfstate(\.\w+)?|pem)$|(^|/)\.env(\.(?!example$)[\w.-]+)?$|(^|/)\.terraform/)")
+NUNCA_COMMITAR = re.compile(r"(?i)(\.(db|sqlite3?|duckdb|duckdb\.wal|tfstate(\.\w+)?|pem|pbix)$|(^|/)\.env(\.(?!example$)[\w.-]+)?$|(^|/)\.terraform/)")
 DADOS = re.compile(r"(?i)\.(csv|tsv|jsonl|json|parquet|txt|xlsx?)$")
 CPF_RE = re.compile(rb"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
 EMAIL_RE = re.compile(rb"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
@@ -50,7 +50,7 @@ def _barrar_arquivos_sensiveis():
             continue
         motivo = None
         if NUNCA_COMMITAR.search(path):
-            motivo = "banco local, segredo ou state"
+            motivo = "banco local, segredo, state ou .pbix, que leva os dados junto"
         elif status.startswith("A") and DADOS.search(path) and _tem_dado_pessoal(os.path.join(ROOT, path)):
             motivo = "arquivo de dados novo com CPF/e-mail"
         if motivo:

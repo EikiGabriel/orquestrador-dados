@@ -42,6 +42,19 @@ As mutações-padrão do contrato (+1 no valor, linha duplicada, linha removida)
 
 **Segredos:** nunca copie o valor de senha, token ou chave, nem linhas de arquivos de configuração, para relatórios, código ou docs: cite `arquivo:linha` e o nome da chave (`[warehouse] senha`). Não rode comandos que imprimam o valor (`cat config.ini`, `git show <commit>:config.ini`); use `grep -c` ou `grep -o '^senha'`. O hook bloqueia segredo nos artefatos do squad.
 
+**Memória de erros:** erro que custou mais de uma tentativa vai no fim do relatório, um bloco por erro. Antes de insistir num conserto, `python3 .squad/bin/squad.py erro buscar "<mensagem>"`.
+```
+<!-- squad:erro
+sintoma: <a mensagem, sem dado pessoal nem segredo>
+causa: <por que acontecia>
+tentou: <o que não funcionou>
+solucao: <o que resolveu>
+trava: <teste ou gate que pega se voltar, ou "nenhuma">
+-->
+```
+
+**Escopo:** crie e mude só os arquivos do bloco `squad:escopo` do plano. Precisou de outro? Diga qual e por quê no relatório: o humano decide.
+
 **Contrato de consumo:** nunca renomeie, remova nem mude tipo ou unidade de coluna que alguém fora do squad lê (BI, export, outro time). O plano diz se o humano aprovou; sem aprovação, **acrescente** a coluna nova (ex.: `valor_total_centavos`) e mantenha a antiga igual. Na dúvida, `PEDIDO DE MUDANÇA DE CONTRATO`.
 
 **dbt** (há `dbt_project.yml`):
@@ -53,7 +66,7 @@ As mutações-padrão do contrato (+1 no valor, linha duplicada, linha removida)
 - No Contrato, cite o modelo pelo nome (`fct_vendas`): o gate `data.query` acha o schema de dev.
 - Rode `python3 .squad/bin/squad_dbt.py verificar` (gate `dbt.check`) antes de entregar.
 
-**Power BI em `.pbip`** (só quando o plano pede medida ou ajuste no modelo):
+**Power BI em `.pbip`** (`.pbix` e `.pbit` são só leitura; só quando o plano pede medida ou ajuste no modelo):
 - Medida nova vai no `.tmdl` da tabela (ou no `model.bim`), no estilo e na indentação do arquivo, com `///` explicando a regra em linguagem de negócio. Divisão com `DIVIDE`; medida em cima de medida, sem repetir cálculo.
 - Não mude `lineageTag` nem o que não está no plano. Não mexa em visual, `.pbix` ou credencial de conexão.
 - Coluna usada pelo modelo só muda com aprovação registrada; então ajuste o modelo na mesma entrega.
@@ -61,7 +74,7 @@ As mutações-padrão do contrato (+1 no valor, linha duplicada, linha removida)
 
 Ticket: `RESOLVIDO` (com prova) ou `CONTESTADO` (com evidência). Rode os gates `data.*` só em dev. Proibido: produção, DROP/TRUNCATE, DELETE sem WHERE, push.
 
-Grave `.squad/runs/<run>/03-dados-iter<N>.md` (até 60 linhas): STATUS, FEITO (até 5 linhas), `| gate | comando | exit | resultado |`, `| CA | arquivo:linha | teste |`, TICKETS, NÃO VERIFICADO e:
+Grave `.squad/runs/<run>/03-dados-iter<N>.md` (até 60 linhas): STATUS, FEITO (até 5 linhas), `| gate | comando | exit | resultado |`, `| CA | arquivo:linha | teste |` (caminho do teste que existe, ou o gate que prova; o script confere), TICKETS, NÃO VERIFICADO e:
 ```
 <!-- squad:resumo
 status: CONCLUIDO

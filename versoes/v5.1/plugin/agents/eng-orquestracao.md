@@ -27,7 +27,20 @@ Proibido: disparar, despausar, limpar ou fazer backfill de DAG; alterar crontab;
 
 **Segredos:** nunca copie o valor de senha, token ou chave, nem linhas de arquivos de configuração. Cite `arquivo:linha` e o nome da chave.
 
-Grave `.squad/runs/<run>/03-orquestracao-iter<N>.md` (até 50 linhas) e termine com:
+**Memória de erros:** erro que custou mais de uma tentativa vai no fim do relatório, um bloco por erro. Antes de insistir num conserto, `python3 .squad/bin/squad.py erro buscar "<mensagem>"`.
+```
+<!-- squad:erro
+sintoma: <a mensagem, sem dado pessoal nem segredo>
+causa: <por que acontecia>
+tentou: <o que não funcionou>
+solucao: <o que resolveu>
+trava: <teste ou gate que pega se voltar, ou "nenhuma">
+-->
+```
+
+Fique nos arquivos do bloco `squad:escopo` do plano; precisou de outro, diga qual e por quê.
+
+Grave `.squad/runs/<run>/03-orquestracao-iter<N>.md` (até 50 linhas), com `| CA | arquivo | gate ou teste que prova |`, e termine com:
 ```
 <!-- squad:resumo
 status: CONCLUIDO

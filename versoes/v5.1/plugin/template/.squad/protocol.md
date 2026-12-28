@@ -34,6 +34,17 @@ Em dúvida, o modo maior. O usuário força com `modo:P|M|G` na tarefa.
 ## 2c. Aprovação do plano
 Nos modos M e G, depois de validar o plano, o `squad.py passo --passo 2` calcula a estimativa de custo e deixa o run `aprovacao: pendente`. Enquanto o humano não aprova, `squad.py modelo` se recusa a liberar os engenheiros. `aprovar_plano: nao` no `project.md` desliga; `sempre` inclui o modo P. A estimativa usa o histórico do projeto quando há, ou as medições do benchmark.
 
+## 2d. Conferência final (`squad.py conferencia`)
+Antes da revisão, um script responde a três perguntas, iguais em qualquer tarefa:
+1. os gates obrigatórios passam **agora**, no código que vai ser entregue?
+2. cada critério de aceite aponta para um teste que existe?
+3. os arquivos mudados são os que o plano aprovado previa?
+
+Ele não julga a ideia nem compara valores: os testes são escritos a cada tarefa, e ele só os executa. Quem julga é o revisor e o humano. Mas a palavra final é do script num ponto: com gate falhando, critério sem teste ou arquivo fora do plano sem aceite, o run não fecha como aprovado. Se o código mudar depois da conferência, `fim-iteracao` e `final` rodam de novo sozinhos. Ferramenta não instalada vira NÃO VERIFICADO, não reprova.
+
+## 2e. Memória de erros (`.squad/quality/erros.jsonl`)
+Erro que custou mais de uma tentativa é gravado no fim da iteração, com a causa, o que não funcionou e a solução. Ele volta sozinho quando um comando falha com um erro parecido e junto dos tickets de retrabalho. Erro que volta sem ter teste que o pegue é apontado para o backlog. `squad.py erro buscar|listar|registrar` serve para consulta e registro à mão.
+
 ## 3. Modelo por dificuldade (`.squad/roteamento.json`)
 | Dificuldade | Critério | Efeito |
 |---|---|---|

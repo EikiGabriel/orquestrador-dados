@@ -162,14 +162,38 @@ Estimativa para o mesmo cenário: de US$ 37 para **US$ 22–25**, com os mesmos 
 ```
 No plugin, todos com o prefixo `data-squad:`. Alternativa: `claude --agent lider` (no plugin, `data-squad:lider`).
 
+## dbt
+```bash
+python3 .squad/bin/squad_dbt.py mapa                             # modelos, fontes, testes e exposures
+python3 .squad/bin/squad_dbt.py impacto stg_vendas --coluna valor  # o que depende, até a página do Power BI
+python3 .squad/bin/squad_dbt.py verificar                        # ref() e source() quebrados (gate dbt.check)
+echo "SELECT COUNT(*) FROM fct_vendas" | python3 .squad/bin/squad_dbt.py consultar --target dev
+```
+Só `consultar` precisa do dbt instalado. A linhagem entre modelos vem dos `ref()` e `source()` escritos no código; nomes montados por macro ou variável não aparecem. A de coluna é por texto e serve para dizer o que conferir. Modelos de pacotes (`packages.yml`) não são lidos.
+
 ## Power BI
-O squad lê projetos salvos como `.pbip` (Power BI Desktop: Arquivo > Salvar como > Projeto do Power BI). O `.pbix` é binário e não dá para ler.
+| Formato | O que o squad lê |
+|---|---|
+| `.pbip` (Power BI Desktop: Arquivo > Salvar como > Projeto do Power BI) | tudo, e pode escrever medidas |
+| `.pbit` | tudo, só leitura |
+| `.pbix` com `pip install pbixray` | tudo, só leitura |
+| `.pbix` sem a biblioteca, ou ligado a um modelo publicado na nuvem | só as páginas e os campos que elas usam |
+
+O `.pbix` leva uma cópia dos dados. O squad nunca abre as linhas nem commita esse arquivo; ainda assim, não o deixe num repositório público.
+
 ```bash
 python3 .squad/bin/squad_powerbi.py mapa                                  # tabelas, origem e medidas
 python3 .squad/bin/squad_powerbi.py impacto gold.fct_vendas --coluna valor  # medidas, páginas e visuais que dependem
 python3 .squad/bin/squad_powerbi.py verificar                             # referências quebradas (gate bi.check)
 ```
 Ele confere nomes, não o cálculo nem a sintaxe DAX: quem valida os valores é uma pessoa, no Power BI Desktop. A origem é reconhecida nos conectores com navegação (SQL Server, Databricks, Snowflake, BigQuery…), em consultas SQL nativas simples e em Direct Lake.
+
+## Conferência final e memória de erros
+```bash
+python3 .squad/bin/squad.py conferencia --run <run> --iter 1   # gates, CA × teste e arquivos do plano, sem LLM
+python3 .squad/bin/squad.py erro buscar "<mensagem de erro>"   # o que já deu errado aqui e o que resolveu
+```
+A conferência não julga a ideia nem compara valores: roda o que foi escrito para aquela tarefa. Teste fraco passa; quem avalia isso são as mutações e o revisor. Detalhes em `.squad/protocol.md` §2d e §2e.
 
 ## Aprovação do plano
 Nos modos M e G, o squad mostra o plano com uma faixa de custo e espera o ok. O mínimo supõe aprovação de primeira; o máximo, uma 2ª rodada. A base é o histórico do projeto, quando a maioria dos agentes já rodou 2 vezes, ou o que o benchmark mediu por chamada na v4 e na v4.1. `aprovar_plano: nao` no `project.md` desliga; `sempre` inclui as tarefas pequenas.

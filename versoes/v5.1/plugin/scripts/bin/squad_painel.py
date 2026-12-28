@@ -59,7 +59,7 @@ NOMES_RUN = [
     (r"^03-orquestracao", "Entrega: orquestração"), (r"^03-testes-adv", "Testes adversariais"),
     (r"^04-conferencia", "Conferência do contrato (script)"), (r"^04-entrega", "Entrega não vazia (script)"),
     (r"^04-seguranca", "Auditoria de segurança"), (r"^04-regras", "Auditoria de regras"),
-    (r"^04-adversarial", "Mutações e testes adversariais (script)"), (r"^05-revisao", "Revisão e veredito"),
+    (r"^04-adversarial", "Mutações e testes adversariais (script)"), (r"^05-conferencia", "Conferência final (script)"), (r"^05-revisao", "Revisão e veredito"),
     (r"^06-docs", "Documentação gerada"), (r"^99-final", "Resultado final"),
 ]
 

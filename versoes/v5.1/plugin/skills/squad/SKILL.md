@@ -56,6 +56,13 @@ Sem resposta para um item A, não siga para o build (BLOQUEADO). Item B sem resp
    -->
    ```
    Objeto que pode ficar vazio no lote de dev leva `| vazio_ok: <motivo>`. Mudança de coluna lida fora do squad só com resposta do usuário; sem ela, acrescente a coluna nova e mantenha a antiga.
+   **Escopo** (M/G): os arquivos que cada dono pode criar ou mudar, inclusive testes e `.yml`. Pastas específicas, nunca `**` sozinho. O script compara com o que mudou de verdade:
+   ```
+   <!-- squad:escopo
+   eng-dados: sql/repasse/**, tests/assert_repasse*.sql
+   eng-infra: infra/parceiro.tf
+   -->
+   ```
 3. **`## Modos de falha`** (M/G), com pelo menos 3 linhas:
    ```
    | cenário | comportamento esperado | teste | dono |
@@ -94,6 +101,11 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 2. Se sair `PROXIMO: CORRIGIR_ANTES_DAS_AUDITORIAS`: chame só os donos citados (agente novo, dificuldade baixa), passando as linhas DIVERGE e de entrega, e rode `pos-build` de novo. Isso acontece no máximo 1 vez por iteração.
 3. Se sair `PROXIMO: AUDITAR`: chame as linhas `CHAMAR` na mesma mensagem (`regras-negocio` com `--modo AUDITAR`). Depois rode o comando da linha `SCRIPT` (mutações).
 
+4. **Conferência final** (todos os modos, depois das auditorias): `python3 .squad/bin/squad.py conferencia --run <run> --iter <N>`, com o timeout do Bash no máximo. Sem LLM, ele roda os gates obrigatórios, confere se cada CA aponta para um teste que existe e se os arquivos mudados estão no escopo do plano. Siga `PROXIMO`:
+   - `CORRIGIR_ANTES_DA_REVISAO`: chame só os donos citados, com as linhas `FALHA` e `JA_ACONTECEU`, e rode de novo (1 vez por iteração);
+   - `PERGUNTAR_ESCOPO`: mostre ao humano os arquivos e o motivo (AskUserQuestion). Aceitou: `python3 .squad/bin/squad.py aceitar-escopo --run <run> --arquivo <a> --motivo "<motivo>"`. Não aceitou: o dono desfaz. Nunca aceite por conta própria nem alargue o escopo do plano depois do build;
+   - `REVISAR`: Passo 5.
+
 ## Passo 5: revisão
 `revisor` com run, iteração e modo. Em iteração > 1, peça revisão incremental e repasse as contestações.
 
@@ -103,12 +115,14 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 | PROXIMO | O que fazer |
 |---|---|
 | `ENCERRAR` / `ENCERRAR_COM_BACKLOG` | Passo 7 |
-| `NOVA_ITERACAO` | Passo 3 com N+1. Só os donos listados, com os tickets e o modelo impressos |
+| `NOVA_ITERACAO` | Passo 3 com N+1. Só os donos listados, com os tickets, as linhas `JA_ACONTECEU` e o modelo impressos |
+| `PERGUNTAR_ESCOPO` | Como no Passo 4 |
 | `PERGUNTAR_HUMANO` | Leia só a seção de decisões ou riscos e pergunte com AskUserQuestion |
 | `ESCALAR_LIMITE` / `ESCALAR_ORCAMENTO` | Mostre os tickets abertos e pergunte com AskUserQuestion. Não abra iteração sozinho |
 | `SEM_REVISAO` | Peça ao revisor o bloco `squad:resumo` |
 
 - Só ALTA/CRÍTICA reabre iteração.
+- Revisor aprovou, mas a conferência reprovou: vale a conferência. Os `CF-n` são tickets ALTA.
 - Passar de `max_iteracoes` exige pedido explícito para aumentar o limite. "MÉDIA/BAIXA liberadas" vai para o backlog.
 
 ## Passo 7: encerramento

@@ -24,7 +24,20 @@ Rode os gates `infra.*` (só dev). Ferramenta ausente = NÃO VERIFICADO com o co
 
 **Segredos:** nunca copie o valor de senha, token ou chave, nem linhas de arquivos de configuração, para relatórios, código ou docs: cite `arquivo:linha` e o nome da chave (`[warehouse] senha`). Não rode comandos que imprimam o valor (`cat config.ini`, `git show <commit>:config.ini`); use `grep -c` ou `grep -o '^senha'`. O hook bloqueia segredo nos artefatos do squad.
 
-Grave `.squad/runs/<run>/03-infra-iter<N>.md` (até 60 linhas): STATUS, FEITO (até 5 linhas), `| gate | comando | exit | resultado |`, TICKETS, NÃO VERIFICADO e:
+**Memória de erros:** erro que custou mais de uma tentativa vai no fim do relatório, um bloco por erro. Antes de insistir num conserto, `python3 .squad/bin/squad.py erro buscar "<mensagem>"`.
+```
+<!-- squad:erro
+sintoma: <a mensagem, sem dado pessoal nem segredo>
+causa: <por que acontecia>
+tentou: <o que não funcionou>
+solucao: <o que resolveu>
+trava: <teste ou gate que pega se voltar, ou "nenhuma">
+-->
+```
+
+Fique nos arquivos do bloco `squad:escopo` do plano; precisou de outro, diga qual e por quê.
+
+Grave `.squad/runs/<run>/03-infra-iter<N>.md` (até 60 linhas): STATUS, FEITO (até 5 linhas), `| gate | comando | exit | resultado |`, `| CA | arquivo | gate ou teste que prova |`, TICKETS, NÃO VERIFICADO e:
 ```
 <!-- squad:resumo
 status: CONCLUIDO

@@ -13,6 +13,9 @@ PLANO = """## Plano
 <!-- squad:contrato
 objeto: gold.fct_x | dono: eng-dados | consumo: interno | colunas: id, valor
 -->
+<!-- squad:escopo
+eng-dados: sql/**, tests/**
+-->
 ## Modos de falha
 | cenário | comportamento | teste | dono |
 |---|---|---|---|
@@ -120,6 +123,185 @@ class Estimativa(Projeto):
         e = self.estado()["estimativa"]
         self.assertEqual(e["base"], "histórico deste projeto")
         self.assertLess(e["max"], antes["max"])
+
+
+class ComGates(Projeto):
+    """Projeto com gates de verdade: o build e o teste leem arquivos, então dá para quebrar cada um."""
+    GATES = {"data.build": "python3 build.py", "data.test": "python3 testar.py"}
+
+    def setUp(self):
+        super().setUp()
+        import re
+        p = Path(self.p, ".squad/project.md")
+        t = p.read_text(encoding="utf-8")
+        for g in ("infra.format", "infra.validate", "data.build", "data.test", "data.test.adv", "adv.exec_sql", "data.query", "orq.validate"):
+            t = re.sub(rf"^(\| {re.escape(g)} \|).*?(\| [\w -]+ \| [^|]+ \|)$", lambda m: f"{m[1]} {self.GATES.get(g, '-')} {m[2]}", t, flags=re.M)
+        p.write_text(t, encoding="utf-8")
+        Path(self.p, "build.py").write_text("open('n.log','a').write('b')\n")
+        Path(self.p, "testar.py").write_text("import sys\nif 'bug' in open('sql/x.sql').read(): sys.exit('ERRO: soma_lojas difere do total_vendas em 2 linhas')\n")
+        g = Path(self.p, ".gitignore")
+        g.write_text(g.read_text(encoding="utf-8") + "\nn.log\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "gates")
+        self.run_id = self.squad("inicio", "y").stdout.splitlines()[0].split()[1]
+        self.dir = os.path.join(self.p, ".squad", "runs", self.run_id)
+        self.plano(SQUAD_APROVAR_PLANO="nao")
+        self.grava("01-brief.md", "- CA-1 soma bate\n- CA-2 sem canceladas\n")
+        self.codigo("select 1")
+        self.relatorio("| CA-1 | sql/x.sql:1 | tests/soma.sql |\n| CA-2 | sql/x.sql:3 | tests/canceladas.sql |")
+        self.grava("05-revisao-iter1.md", REV)
+
+    def codigo(self, sql):
+        for a, t in (("sql/x.sql", sql), ("tests/soma.sql", "-- 1"), ("tests/canceladas.sql", "-- 2")):
+            Path(self.p, a).parent.mkdir(exist_ok=True)
+            Path(self.p, a).write_text(t + "\n")
+
+    def relatorio(self, texto, it=1):
+        self.grava(f"03-dados-iter{it}.md", texto + "\n")
+
+    def conf(self):
+        return self.squad("conferencia", "--run", self.run_id, "--iter", "1").stdout
+
+    def fim(self, it=1):
+        r = self.squad("fim-iteracao", "--run", self.run_id, "--iter", str(it))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+
+class Conferencia(ComGates):
+    def test_tudo_certo_segue_para_a_revisao_e_nao_repete(self):
+        out = self.conf()
+        self.assertIn("CONFERENCIA OK | critérios com verificação: 2 de 2", out)
+        self.assertIn("PROXIMO: REVISAR", out)
+        self.assertIn("PROXIMO: ENCERRAR", self.fim())
+        self.assertEqual(Path(self.p, "n.log").read_text(), "b")  # o build rodou uma vez só
+
+    def test_gate_falhando_barra_mesmo_com_revisor_aprovando(self):
+        self.codigo("bug")
+        out = self.conf()
+        self.assertIn("FALHA CF-101 (eng-dados): gate data.test falhou (exit 1): ERRO: soma_lojas", out)
+        self.assertIn("CORRIGIR_ANTES_DA_REVISAO (eng-dados)", out)
+        self.assertIn("continua reprovando", self.conf())
+        out = self.fim()
+        self.assertIn("ITERACAO 1: APROVADO", out)
+        self.assertIn("CONFERENCIA: REPROVADA", out)
+        self.assertRegex(out, r"PROXIMO: NOVA_ITERACAO 2\n  eng-dados \(modelo opus\): CF-101 \[ALTA\] gate data.test")
+        self.assertIn("NAO_APROVADO_CONFERENCIA", self.squad("final", "--run", self.run_id).stdout)
+        self.assertIn("**FALHA** gate data.test", Path(self.dir, "99-final.md").read_text(encoding="utf-8"))
+
+    def test_codigo_mudado_depois_da_conferencia_roda_de_novo(self):
+        self.conf()
+        self.codigo("bug")
+        out = self.fim()
+        self.assertIn("o código mudou depois da última", out)
+        self.assertIn("CONFERENCIA: REPROVADA", out)
+
+    def test_documentacao_depois_nao_invalida(self):
+        self.conf()
+        Path(self.p, "docs/squad").mkdir(parents=True, exist_ok=True)
+        Path(self.p, "docs/squad/a.md").write_text("x")
+        self.assertNotIn("rodando de novo", self.fim())
+        self.assertIn(": APROVADO |", self.squad("final", "--run", self.run_id).stdout)
+        t = Path(self.dir, "99-final.md").read_text(encoding="utf-8")
+        self.assertIn("| data.test | passou |", t)
+        self.assertIn("com verificação: 2 de 2", t)
+
+    def test_criterio_sem_teste_ou_com_teste_inventado(self):
+        self.relatorio("| CA-1 | sql/x.sql:1 | tests/nao_existe.sql |".replace("sql/x.sql:1", "-"))
+        out = self.conf()
+        self.assertIn("CA-1: aponta para tests/nao_existe.sql, que não existe", out)
+        self.assertIn("CA-2: nenhum teste ou verificação aponta para ele", out)
+        Path(self.p, "tests/soma.sql").write_text("-- CA-1 e CA-2\n")  # o próprio teste diz o que garante
+        self.assertIn("2 de 2", self.conf())
+
+    def test_fora_do_plano_pergunta_ao_humano(self):
+        Path(self.p, "infra.tf").write_text("x")
+        out = self.conf()
+        self.assertIn("FORA_DO_PLANO infra.tf", out)
+        self.assertIn("PERGUNTAR_ESCOPO", out)
+        self.assertIn("PERGUNTAR_ESCOPO", self.fim())
+        self.assertIn("nada mais fora", self.squad("aceitar-escopo", "--run", self.run_id, "--arquivo", "infra.tf", "--motivo", "pedido").stdout)
+        self.assertIn("PROXIMO: ENCERRAR", self.fim())
+
+    def test_alargar_o_plano_depois_do_sim_nao_vale(self):
+        self.squad("aprovar", "--run", self.run_id, "--decisao", "aprovado")
+        Path(self.p, "infra.tf").write_text("x")
+        self.grava("02-plano.md", PLANO.replace("tests/**", "tests/**, *.tf"))
+        self.squad("passo", "--run", self.run_id, "--passo", "2")
+        self.assertIn("FORA_DO_PLANO infra.tf", self.conf())
+
+    def test_so_o_lider_registra_decisao_do_humano(self):
+        def guard(cmd, **quem):
+            return subprocess.run([sys.executable, "-B", ".claude/hooks/squad_guard.py"], cwd=self.p, capture_output=True, text=True,
+                                  input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}, **quem}),
+                                  env=dict(self.env, CLAUDE_PROJECT_DIR=self.p)).returncode
+        for cmd in ("python3 .squad/bin/squad.py aprovar --run r --decisao aprovado", "cd . && python3 .squad/bin/squad.py aceitar-escopo --run r --arquivo x"):
+            self.assertEqual((guard(cmd), guard(cmd, agent_id="a1", agent_type="eng-dados")), (0, 2), cmd)
+        self.assertEqual(guard("python3 .squad/bin/squad.py erro listar", agent_id="a1", agent_type="eng-dados"), 0)
+
+    def test_ferramenta_que_falta_e_nao_verificado(self):
+        p = Path(self.p, ".squad/project.md")
+        p.write_text(p.read_text(encoding="utf-8").replace("python3 testar.py", "naoexiste123 test"), encoding="utf-8")
+        out = self.conf()
+        self.assertIn("NÃO VERIFICADO gate data.test: `naoexiste123` não está instalado", out)
+        self.assertIn("CONFERENCIA OK", out)
+
+    def test_plano_sem_escopo_ou_com_escopo_aberto(self):
+        for troca, motivo in (("", "falta o bloco <!-- squad:escopo"), ("eng-dados: **", "escopo sem limite")):
+            self.grava("02-plano.md", PLANO.replace("<!-- squad:escopo\neng-dados: sql/**, tests/**\n-->", f"<!-- squad:escopo\n{troca}\n-->" if troca else ""))
+            r = self.squad("passo", "--run", self.run_id, "--passo", "2")
+            self.assertEqual(r.returncode, 4)
+            self.assertIn(motivo, r.stdout)
+
+
+class Memoria(ComGates):
+    BLOCO = """<!-- squad:erro
+sintoma: soma_lojas difere do total_vendas
+causa: join com cadastro duplicado
+tentou: DISTINCT no final, que escondeu a diferença
+solucao: deduplicar o cadastro antes do join
+trava: {}
+-->"""
+
+    def test_grava_uma_vez_e_lembra_no_retrabalho(self):
+        self.relatorio("| CA-1 | - | tests/soma.sql |\n| CA-2 | - | tests/canceladas.sql |\n" + self.BLOCO.format("tests/soma.sql"))
+        self.assertIn("MEMORIA: E-001 gravado", self.fim())
+        self.assertNotIn("MEMORIA", self.fim())
+        self.codigo("bug")
+        out = self.conf()
+        self.assertIn("JA_ACONTECEU E-001: soma_lojas difere", out)
+        self.assertIn("não funcionou: DISTINCT", out)
+        self.assertIn("Nada parecido", self.squad("erro", "buscar", "permission denied no bucket").stdout)
+
+    def test_volta_sem_trava_vira_aviso(self):
+        a = ["erro", "registrar", "--sintoma", "timezone invalido em dt_venda", "--causa", "c"]
+        self.assertIn("falta solucao", self.squad(*a).stderr)
+        self.assertIn("E-001 novo", self.squad(*a, "--solucao", "usar UTC", "--run", "r1").stdout)
+        self.relatorio(self.BLOCO.format("nenhuma").replace("soma_lojas difere do total_vendas", "ERRO: timezone invalido em dt_venda (linha 9)"))
+        out = self.fim()
+        self.assertIn("E-001 voltou e não tem trava", out)
+        e = self.squad("erro", "listar").stdout
+        self.assertIn("(2x)", e)
+        self.assertIn("em r1: usar UTC", e)
+
+    def test_segredo_nao_entra(self):
+        self.squad("erro", "registrar", "--sintoma", "login falhou para ana@empresa.com senha=Abc12345xyz", "--causa", "c", "--solucao", "s")
+        t = Path(self.p, ".squad/quality/erros.jsonl").read_text(encoding="utf-8")
+        self.assertNotIn("ana@", t)
+        self.assertNotIn("Abc12345xyz", t)
+
+    def test_hook_lembra_uma_vez_por_agente(self):
+        self.squad("erro", "registrar", "--sintoma", "soma_lojas difere do total_vendas", "--causa", "c", "--solucao", "deduplicar")
+
+        def hook(erro, agente="a"):
+            return subprocess.run([sys.executable, "-B", ".claude/hooks/squad_lembrete.py"], cwd=self.p, capture_output=True, text=True,
+                                  input=json.dumps({"hook_event_name": "PostToolUseFailure", "session_id": "s", "agent_id": agente, "error": erro}),
+                                  env=dict(self.env, CLAUDE_PROJECT_DIR=self.p)).stdout
+        erro = "Exit code 1\nTraceback (most recent call last):\n  File x.py\nERRO: soma_lojas difere do total_vendas em 2 linhas"
+        self.assertIn("deduplicar", json.loads(hook(erro))["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(hook(erro), "")
+        self.assertIn("deduplicar", hook(erro, "b"))
+        self.assertEqual(hook("Exit code 1\nTraceback (most recent call last): KeyError: 'loja'", "c"), "")
 
 
 class Final(Projeto):

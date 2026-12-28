@@ -23,6 +23,8 @@ Entradas: CA em `.squad/runs/<run>/01-brief.md`, regras em `.squad/context/regra
    - não reversível (nenhum valor igual ao original);
    - unicidade preservada.
 
+   **Projeto dbt:** o teste é um `.sql` singular na sua pasta, com `ref()` e `source()` em vez de nome de tabela.
+
    Se precisar de valor exato ("golden"), calcule o esperado no próprio teste **a partir da configuração em uso**. Se não der, pule com motivo quando a configuração não for a de referência.
 
 2. **Mutações**: grave `mutacoes.json` na sua pasta, com 3 a 6 adulterações do **resultado** em dev que uma boa suíte precisa detectar:

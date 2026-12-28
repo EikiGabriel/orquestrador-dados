@@ -4,7 +4,7 @@ Um time de 11 agentes do Claude Code para projetos de dados. Você descreve a ta
 
 Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airflow, Terraform, Power BI…), porque os comandos do seu projeto ficam num arquivo de configuração, e não dentro dos agentes.
 
-![Painel ao vivo com os agentes trabalhando](docs/painel.png)
+![O framework em seis camadas: você, painel ao vivo, time de agentes, controles automáticos, memória do projeto e suas ferramentas](docs/framework.png)
 
 ## Use no seu projeto
 
@@ -51,8 +51,9 @@ Ele olha o repositório e pergunta só o que falta: ferramentas, quem lê os dad
 
 | Você usa | O que acontece |
 |---|---|
+| **dbt** | Os agentes escrevem modelos, testes e `.yml` no estilo do projeto e rodam `dbt build` só em dev. Antes de mudar um modelo, o squad lista o que depende dele, até a página do Power BI. Se o dbt fica num ambiente virtual, ative-o antes de abrir o Claude Code |
 | **Airflow** | Os agentes escrevem e validam as DAGs. Disparar e ativar continua com você |
-| **Power BI** | Salve o relatório como projeto (`.pbip`), no repositório. O squad avisa quais páginas e medidas quebram com uma mudança, e pode escrever medidas. Com `.pbix`, ele não consegue ler |
+| **Power BI** | O squad avisa quais páginas e medidas quebram com uma mudança. Lê `.pbip`, `.pbit` e `.pbix` (neste, rode antes `python3 -m pip install pbixray`). Para ele escrever medidas, salve como projeto (`.pbip`). O `.pbix` leva os dados junto: não o publique |
 | **Databricks** | Os agentes escrevem notebooks, SQL e jobs. Publicar e executar é bloqueado até você liberar |
 
 Depois, guarde a configuração:
@@ -80,6 +81,8 @@ O squad cria um branch `squad/...`. Nas tarefas médias e grandes, ele mostra o 
 ### 7. Acompanhe pelo painel
 Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder. As perguntas do squad aparecem lá, com botões; se a página não estiver visível, elas aparecem no terminal.
 
+![Painel ao vivo com os agentes trabalhando](docs/painel.png)
+
 Se fechar a página, `/painel` abre de novo. Se preferir que ele não abra sozinho, ponha `- painel_automatico: nao` no `.squad/project.md`.
 
 ### 8. Revise e aprove
@@ -95,6 +98,7 @@ git merge squad/<nome-do-branch>
 Os agentes nunca enviam nada ao GitHub nem publicam em produção: isso é sempre com você.
 
 ## Antes de usar
+- **Aprovado quer dizer testado:** antes de fechar, um script roda de novo os testes e confere se só mudou o que estava no plano. Se algo falha, a entrega não sai como aprovada, mesmo que os agentes digam que está pronta. O script não avalia se a ideia é boa: isso é com você.
 - **Custo:** sai do seu plano do Claude ou da sua chave de API. Tarefas grandes, com vários agentes, gastaram de US$ 13 a 29 e de 35 a 70 minutos nas medições. Tarefas pequenas chamam menos agentes. Ao fim de cada iteração, o squad confere o gasto e para se passou do `orcamento_run_usd` do `project.md` (padrão: US$ 25, sem contar a conversa do líder).
 - **Segurança:** os agentes são impedidos de fazer `push`, `terraform apply`, deploy, apagar bancos e mexer em produção. São travas contra acidente, não garantia: dê ao Claude Code **só credenciais de desenvolvimento**.
 - **Databricks, Airflow e parecidos:** publicar e executar jobs também é bloqueado por padrão. Para liberar em desenvolvimento, edite `.squad/guardrails.json`.

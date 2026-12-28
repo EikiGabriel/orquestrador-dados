@@ -142,6 +142,11 @@ class Atividade(Painel):
         self.hook("squad_atividade", hook_event_name="PostToolUse", tool_name="Bash", tool_response={"stdout": "http://air.local/ok"})
         self.assertEqual([(e["url"], e["falhou"]) for e in self.eventos()], [("http://air.local/dags/d/grid?run=7", True), ("http://air.local/ok", False)])
 
+    def test_relatorio_de_subagente_nao_vira_fala_do_humano(self):
+        for texto in ('<agent-message from="a1">\n[Subagent hand-back] feito', "<task-notification>\nx", "[SYSTEM NOTIFICATION - NOT USER INPUT] x", "pode seguir"):
+            self.hook("squad_atividade", hook_event_name="UserPromptSubmit", prompt=texto)
+        self.assertEqual([e["texto"] for e in self.eventos()], ["pode seguir"])
+
     def test_pergunta_e_resposta_na_linha_do_tempo(self):
         self.hook("squad_atividade", hook_event_name="PreToolUse", tool_name="AskUserQuestion", tool_input={"questions": Q}, session_id="s")
         self.hook("squad_atividade", hook_event_name="PostToolUse", tool_name="AskUserQuestion", tool_response={"answers": {"Vale quem?": "Financeiro"}})

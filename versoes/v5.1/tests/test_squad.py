@@ -125,6 +125,33 @@ class Estimativa(Projeto):
         self.assertLess(e["max"], antes["max"])
 
 
+class Custo(Projeto):
+    def orcamento(self, modelo):
+        self.plano(SQUAD_APROVAR_PLANO="nao")
+        with open(os.path.join(self.p, ".squad", "quality", "events.jsonl"), "a") as fh:
+            fh.write(json.dumps({"event": "SubagentStop", "ts": self.estado()["criado_em"], "agent": "eng-dados", "agent_id": modelo,
+                                 "modelo": modelo, "tokens_out": 2_000_000}) + "\n")
+        r = subprocess.run([sys.executable, "-B", ".squad/bin/squad_finops.py", "orcamento", "--run", self.run_id], cwd=self.p,
+                           capture_output=True, text=True, env=self.env)
+        return r.returncode, r.stdout
+
+    def test_versao_nova_usa_o_preco_da_familia_e_estoura_o_orcamento(self):
+        rc, out = self.orcamento("claude-opus-9-9")
+        self.assertEqual(rc, 11, out)
+        self.assertIn("gasto=40.00", out)
+        self.assertIn("aproximado: claude-opus-9-9", out)
+
+    def test_versoes_da_tabela_sao_exatas(self):
+        rc, out = self.orcamento("claude-opus-5-6")
+        self.assertIn("gasto=40.00", out)
+        self.assertNotIn("aproximado", out)
+
+    def test_modelo_desconhecido_nao_vira_zero_calado(self):
+        self.assertIn("INCOMPLETO: falta o preço de modelo-x", self.orcamento("modelo-x")[1])
+        self.squad("final", "--run", self.run_id)
+        self.assertIn("INCOMPLETO", Path(self.dir, "99-final.md").read_text(encoding="utf-8"))
+
+
 class ComGates(Projeto):
     """Projeto com gates de verdade: o build e o teste leem arquivos, então dá para quebrar cada um."""
     GATES = {"data.build": "python3 build.py", "data.test": "python3 testar.py"}

@@ -213,6 +213,8 @@ def gravar(root, eventos):
         for e in eventos:
             fh.write(json.dumps(e, ensure_ascii=False) + "\n")
 
+DO_HARNESS = re.compile(r"\s*(<(agent-message|task-notification|system-reminder)\b|\[SYSTEM NOTIFICATION)")
+
 
 def main():
     try:
@@ -267,6 +269,8 @@ def main():
         eventos.append(dict(base, ev="fim_agente", texto=m(payload.get("last_assistant_message"), MAX_TEXTO)))
     elif evento == "UserPromptSubmit" and str(payload.get("prompt") or "").startswith("[painel]"):
         eventos.append(dict(base, ev="retomada", texto="retomado pelo painel para ler a sua mensagem"))
+    elif evento == "UserPromptSubmit" and DO_HARNESS.match(str(payload.get("prompt") or "")):
+        pass  # relatório de subagente ou aviso de tarefa: o Claude Code entrega como prompt, mas não foi o humano
     elif evento == "UserPromptSubmit":
         eventos.append(dict(base, agente="humano", ev="humano", texto=m(payload.get("prompt"), MAX_PROMPT)))
     elif evento == "Stop":

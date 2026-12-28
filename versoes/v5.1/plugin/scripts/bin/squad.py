@@ -1039,7 +1039,7 @@ def orcamento(run):
     if budget is None:
         return "SEM_ORCAMENTO", f"gasto {gasto:.2f} {s['moeda']} (sem orcamento_run_usd)"
     estado = "ESTOURO" if gasto >= budget else "ALERTA" if gasto >= budget * alert else "OK"
-    return estado, f"gasto {gasto:.2f} de {budget:.2f} {s['moeda']} ({gasto / budget:.0%})" + ("" if s["completo"] else " parcial")
+    return estado, f"gasto {gasto:.2f} de {budget:.2f} {s['moeda']} ({gasto / budget:.0%})" + F.ressalva(s)
 
 
 def cmd_fim_iteracao(a):
@@ -1235,7 +1235,7 @@ def cmd_final(a):
     except Exception as exc:  # o scorecard nunca deve impedir o encerramento
         print(f"AVISO: scorecard não gerado ({exc})")
     set_estado(a.run, passo=8, status="concluido", resultado=veredito)
-    escrever_final(a.run, est, veredito, rev, f"gasto dos agentes: US$ {s['total']:.2f}")
+    escrever_final(a.run, est, veredito, rev, f"gasto dos agentes: US$ {s['total']:.2f}{F.ressalva(s)}")
     code, gmsg = G.checkpoint(a.run, it, "final")  # por último: o commit leva ledger, checklists, custos e scorecard
     modelos = Counter(f"{m['agente']}={m['modelo']}" for m in est.get("modelos", []))
     orc_estado, orc_msg = orcamento(a.run)

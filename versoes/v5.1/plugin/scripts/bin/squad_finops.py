@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FDIR = os.path.join(ROOT, ".squad", "finops")
 JSONL = os.path.join(FDIR, "custos.jsonl")
 MD = os.path.join(FDIR, "custos.md")
+FAMILIA = re.compile(r"opus|sonnet|haiku|fable|mythos")
 TOKEN_KEYS = ("tokens_in", "tokens_out", "cache_read", "cache_write", "cache_write_1h")
 
 
@@ -65,7 +66,25 @@ def price_for(model, prices):
     if model in table:
         return table[model]
     hits = [k for k in table if k and k in model]
-    return table[max(hits, key=len)] if hits else None
+    if hits:
+        return table[max(hits, key=len)]
+    # versão mais nova que a tabela: o maior preço da família. Contar zero desligaria o limite de orçamento em silêncio.
+    familia = FAMILIA.search(model)
+    irmaos = [v for k, v in table.items() if familia and familia.group(0) in k]
+    return max(irmaos, key=lambda v: v.get("saida_por_mtok", 0)) if irmaos else None
+
+
+def fora_da_tabela(model, prices):
+    return not any(k and k in (model or "") for k in (prices.get("modelos") or {}) if not k.startswith("_"))
+
+
+def ressalva(s):
+    """Aviso que acompanha o total quando ele não é exato ('' se é)."""
+    if s["sem_preco"]:
+        return f" (INCOMPLETO: falta o preço de {', '.join(s['sem_preco'])} em .squad/finops/precos.json)"
+    if s["aproximados"]:
+        return f" (aproximado: {', '.join(s['aproximados'])} com o preço de outra versão da família)"
+    return ""
 
 
 def cost_of(model, tokens, prices):
@@ -142,7 +161,9 @@ def summarize(run):
         else:
             total += c
         agents.append({"agente": agent, "modelo": model, "custo": None if c is None else round(c, 4), **t})
-    return {"total": round(total, 4), "completo": priced_all, "moeda": prices.get("moeda", "USD"),
+    modelos = sorted({m for _, m in by_agent})
+    return {"total": round(total, 4), "completo": priced_all, "sem_preco": [m for m in modelos if price_for(m, prices) is None],
+            "aproximados": [m for m in modelos if price_for(m, prices) and fora_da_tabela(m, prices)], "moeda": prices.get("moeda", "USD"),
             "por_modelo": {m: dict(t) for m, t in by_model.items()}, "por_agente": agents}
 
 
@@ -169,7 +190,7 @@ def cmd_squad(args):
             "premissas": "" if s["completo"] else "faltam preços de modelo em .squad/finops/precos.json",
             "run": args.run})
     print("\n".join(lines) or metric)
-    print(f"total: {s['total']:.2f} {s['moeda']}" + ("" if s["completo"] else " (parcial: modelos sem preço)"))
+    print(f"total: {s['total']:.2f} {s['moeda']}" + ressalva(s))
     print("Obs.: só subagentes; a sessão do líder não passa pelo SubagentStop.")
 
 
@@ -196,7 +217,7 @@ def cmd_orcamento(args):
     if budget is None:
         print(f"SEM_ORCAMENTO gasto={gasto:.2f} {s['moeda']} (defina orcamento_run_usd em .squad/project.md)")
         return
-    parcial = "" if s["completo"] else " (parcial: modelos sem preço em precos.json)"
+    parcial = ressalva(s)
     if gasto >= budget:
         print(f"ESTOURO gasto={gasto:.2f} de {budget:.2f} {s['moeda']}{parcial}. Pergunte ao usuário antes de seguir.")
         sys.exit(11)

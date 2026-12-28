@@ -33,9 +33,11 @@ O histórico está no [CHANGELOG](CHANGELOG.md).
 ```
 
 ## Painel ao vivo (v5.1)
-Para ver os agentes trabalhando, abra num terminal à parte, na raiz do projeto:
+Abre sozinho com `/regras`, `/squad`, `/squad-retomar` e `/painel`, e se encerra depois de 30 minutos sem nenhuma página aberta. Aberto assim, a caixinha "retomar o líder parado" vem desmarcada, porque o terminal do Claude Code está aberto. Para desligar: `- painel_automatico: nao` no `project.md`, ou a variável `SQUAD_PAINEL=nao`. Não abre em `claude -p` pelo kit, em CI nem em sessões na nuvem.
+
+Para abrir à mão, num terminal à parte, na raiz do projeto:
 ```bash
-python3 .squad/bin/squad_painel.py            # http://127.0.0.1:8765
+python3 .squad/bin/squad_painel.py            # http://127.0.0.1:8765, ou a próxima porta livre
 python3 .squad/bin/squad_painel.py --demo     # simula um run do repasse, sem custo
 python3 .squad/bin/squad_painel.py --raiz <workspace do kit>   # run já terminado; use ▶ Replay
 ```
@@ -47,7 +49,11 @@ python3 .squad/bin/squad_painel.py --raiz <workspace do kit>   # run já termina
   - etapas: Início → Entender → Plano → Build → Auditorias → Revisão → Encerramento.
 - **📄 Documentos:** perfil do projeto, regras de negócio, contexto, cada relatório do run, o prompt de cada agente, o protocolo e os docs entregues. O documento aberto se atualiza quando o agente reescreve o arquivo.
 
-Os eventos vêm do hook `squad_atividade`, que grava em `.squad/painel/atividade.jsonl` (fora do git), com segredos e CPF/e-mail mascarados. O painel só escuta em 127.0.0.1 e só lê `.squad/` e `docs/squad/`. A "fala" é o texto que o agente escreve entre uma ferramenta e outra, tirado do transcript; quando o transcript traz o raciocínio, ele também aparece.
+- **Perguntas:** com a página visível, as perguntas do squad aparecem no topo, com botões e a opção recomendada. "Responder no terminal" devolve a pergunta; fechar a página também, depois de 3 minutos.
+- **Falhas:** execução que falhou e imprimiu um link de um host de "Links do ambiente" vira alerta com o link, até a próxima do mesmo agente passar.
+- **✓ Revisar entrega:** no fim do run, o resumo (`99-final.md`), os arquivos com o diff e o botão de PR. Ele pede confirmação, envia o branch com o seu git e cria o PR com o GitHub CLI (`gh`); sem o `gh`, abre a página do GitHub para terminar. Run não aprovado vira rascunho.
+
+Os eventos vêm do hook `squad_atividade`, que grava em `.squad/painel/atividade.jsonl` (fora do git), com segredos e CPF/e-mail mascarados. O painel só escuta em 127.0.0.1. Ele lê `.squad/`, `docs/squad/` e o diff do branch do run; grava só em `.squad/painel/` e, ao criar o PR, no `estado.json` do run. A "fala" é o texto que o agente escreve entre uma ferramenta e outra, tirado do transcript; quando o transcript traz o raciocínio, ele também aparece.
 
 ## Instalação
 
@@ -155,6 +161,23 @@ Estimativa para o mesmo cenário: de US$ 37 para **US$ 22–25**, com os mesmos 
 /finops estimar|registrar|squad <run>|ver · /qualidade [escape <bug>] · /painel
 ```
 No plugin, todos com o prefixo `data-squad:`. Alternativa: `claude --agent lider` (no plugin, `data-squad:lider`).
+
+## Power BI
+O squad lê projetos salvos como `.pbip` (Power BI Desktop: Arquivo > Salvar como > Projeto do Power BI). O `.pbix` é binário e não dá para ler.
+```bash
+python3 .squad/bin/squad_powerbi.py mapa                                  # tabelas, origem e medidas
+python3 .squad/bin/squad_powerbi.py impacto gold.fct_vendas --coluna valor  # medidas, páginas e visuais que dependem
+python3 .squad/bin/squad_powerbi.py verificar                             # referências quebradas (gate bi.check)
+```
+Ele confere nomes, não o cálculo nem a sintaxe DAX: quem valida os valores é uma pessoa, no Power BI Desktop. A origem é reconhecida nos conectores com navegação (SQL Server, Databricks, Snowflake, BigQuery…), em consultas SQL nativas simples e em Direct Lake.
+
+## Aprovação do plano
+Nos modos M e G, o squad mostra o plano com uma faixa de custo e espera o ok. O mínimo supõe aprovação de primeira; o máximo, uma 2ª rodada. A base é o histórico do projeto, quando a maioria dos agentes já rodou 2 vezes, ou o que o benchmark mediu por chamada na v4 e na v4.1. `aprovar_plano: nao` no `project.md` desliga; `sempre` inclui as tarefas pequenas.
+
+## Testes
+```bash
+python3 -m unittest discover -s tests
+```
 
 ## Eval
 ```bash

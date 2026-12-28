@@ -36,6 +36,7 @@ from collections import Counter, defaultdict  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import squad_estimativa as E  # noqa: E402
 import squad_finops as F  # noqa: E402
 import squad_git as G  # noqa: E402
 import squad_ledger as L  # noqa: E402
@@ -243,6 +244,9 @@ def ultimo_modelo(run, agente):
 
 
 def cmd_modelo(a):
+    if a.run and a.agente in E.ENGENHEIROS and (L.read_estado(a.run) or {}).get("aprovacao") == "pendente":
+        sys.exit("BLOQUEADO: o plano ainda não foi aprovado pelo humano. Pergunte e rode: "
+                 f"python3 .squad/bin/squad.py aprovar --run {a.run} --decisao aprovado")
     anterior = ultimo_modelo(a.run, a.agente) if (a.retrabalho and a.run) else None
     modelo = escolher_modelo(a.agente, a.dificuldade, anterior, a.modo)
     if a.run:
@@ -280,7 +284,29 @@ def cmd_triagem(a):
     print(f"TRIAGEM {a.modo}: {a.motivo}")
 
 
+def precisa_aprovar(cfg, modo):
+    """aprovar_plano no project.md: sim (padrão: modos M e G) | sempre (também o P) | nao."""
+    v = os.environ.get("SQUAD_APROVAR_PLANO") or cfg.get("aprovar_plano", "sim")
+    v = v.lower().split()[0].replace("ã", "a")
+    return v == "sempre" or (v != "nao" and modo in ("M", "G"))
+
+
+def cmd_aprovar(a):
+    if a.decisao == "aprovado":
+        set_estado(a.run, aprovacao="aprovado")
+        print("PLANO APROVADO. PROXIMO: BUILD (Passo 3)")
+    elif a.decisao == "ajustar":
+        set_estado(a.run, aprovacao="pendente")
+        print("PROXIMO: ajuste o 02-plano.md com o pedido do humano e rode 'passo --passo 2' de novo")
+    else:
+        set_estado(a.run, aprovacao="cancelado", status="concluido", resultado="cancelado")
+        g = (L.read_estado(a.run) or {}).get("git") or {}
+        print("RUN CANCELADO antes do build. Nenhum código foi alterado."
+              + (f" Para voltar: git switch {g['branch_origem']}" if g.get("ativo") else ""))
+
+
 def cmd_passo(a):
+    pedir = None
     if a.passo == 2:
         modo = (L.read_estado(a.run) or {}).get("modo") or "G"
         faltas = validar_plano(a.run, modo)
@@ -289,12 +315,22 @@ def cmd_passo(a):
             for f in faltas:
                 print(f"  - {f}")
             sys.exit(4)
+        est = L.read_estado(a.run) or {}
+        if a.iter == 1 and est.get("aprovacao") != "aprovado" and precisa_aprovar(projeto()[1], modo):
+            pedir = E.estimar(a.run, modo, ler(os.path.join(run_dir(a.run), "02-plano.md")))
+            set_estado(a.run, aprovacao="pendente", estimativa=pedir)
     set_estado(a.run, passo=a.passo, iter=a.iter)
     msg = f"PASSO {a.passo} iter {a.iter} ok"
     if a.git:
         code, gmsg = G.checkpoint(a.run, a.iter, a.git)
         msg += f" | git: {gmsg}"
     print(msg)
+    if pedir:
+        print(f"ESTIMATIVA: {E.frase(pedir)}")
+        teto = F.read_budget()[0]
+        if teto and pedir["gasto"] + pedir["max"] > teto:
+            print(f"AVISO: o máximo passa do orçamento do run (US$ {teto:.0f}); conte isso ao humano.")
+        print("PROXIMO: PEDIR_APROVACAO (mostre o plano resumido e a estimativa; os engenheiros ficam bloqueados até 'aprovar')")
 
 
 # ----------------------------------------------------------------- delta ----
@@ -314,7 +350,7 @@ def area(path, cfg):
         return "testes"
     if p.startswith(docs) or p.endswith((".md", ".txt")):
         return "docs"
-    if p.endswith(".sql") or p.startswith(("sql/", "models/")):
+    if p.endswith((".sql", ".tmdl", ".bim")) or p.startswith(("sql/", "models/")):
         return "dados"
     if p.endswith((".ini", ".env", ".yaml", ".yml", ".toml", ".cfg", ".json")):
         return "config"
@@ -942,6 +978,29 @@ def promover_checklists():
     return novos
 
 
+def escrever_final(run, est, veredito, rev, custo_txt):
+    """99-final.md: o resumo que o humano lê para aprovar (painel, PR e kit de benchmark)."""
+    sem_comentario = lambda t: re.sub(r"<!--.*?-->", "", t, flags=re.S).strip()  # noqa: E731
+    tarefa = sem_comentario(ler(os.path.join(run_dir(run), "00-tarefa.md")))
+    acoes = sem_comentario(ler(os.path.join(run_dir(run), "98-acoes-humanas.md")))
+    md = ["# Resultado", "", f"**Veredito:** {veredito} | modo {est.get('modo')} | {est.get('iter') or 1} iteração(ões) | {custo_txt}",
+          "", "## Tarefa", re.sub(r"^#+\s*", "", tarefa, flags=re.M) or "(sem 00-tarefa.md)", "", "## O que foi entregue"]
+    itens = contrato(run)
+    md += [f"- `{i['objeto']}`" + (f": {', '.join(i['colunas'])}" if i["colunas"] else "") for i in itens] or ["- veja o diff do branch"]
+    rs = riscos(rev.get("riscos"))
+    textos = {p[0].strip(): p[3].strip() for p in (x.split(">") for x in (rev.get("riscos") or "").split(";")) if len(p) > 3}
+    md += ["", "## Riscos aceitos"] + ([f"- **{r['id']}** {textos.get(r['id'], '')} (dono: {r['dono'] or '?'}, prazo: {r['prazo'] or '?'})" for r in rs] or ["- nenhum"])
+    altos, resto = [], []
+    for t in tickets(rev.get("tickets")):
+        (altos if t["sev"] in ("alta", "critica") else resto).append(f"- **{t['id']}** [{t['sev'].upper()}] {t['origem']} (dono: {t['dono']})")
+    if altos:
+        md += ["", "## Em aberto (ALTA ou CRÍTICA)"] + altos
+    md += ["", "## Para depois (backlog)"] + (resto or ["- nada"])
+    md += ["", "## O que falta você fazer", acoes or "- Nada registrado pelo squad.", ""]
+    with open(os.path.join(run_dir(run), "99-final.md"), "w", encoding="utf-8") as fh:
+        fh.write(sem_segredos("\n".join(md)))
+
+
 def cmd_final(a):
     est = L.read_estado(a.run) or {}
     it = est.get("iter") or 1
@@ -966,7 +1025,8 @@ def cmd_final(a):
             fh.write(rep + "\n")
     except Exception as exc:  # o scorecard nunca deve impedir o encerramento
         print(f"AVISO: scorecard não gerado ({exc})")
-    set_estado(a.run, passo=8, status="concluido")
+    set_estado(a.run, passo=8, status="concluido", resultado=veredito)
+    escrever_final(a.run, est, veredito, rev, f"gasto dos agentes: US$ {s['total']:.2f}")
     code, gmsg = G.checkpoint(a.run, it, "final")  # por último: o commit leva ledger, checklists, custos e scorecard
     modelos = Counter(f"{m['agente']}={m['modelo']}" for m in est.get("modelos", []))
     orc_estado, orc_msg = orcamento(a.run)
@@ -1007,6 +1067,10 @@ def main():
     s.add_argument("--retrabalho", action="store_true")
     s.add_argument("--modo", help="modo do agente, quando muda o modelo (ex.: regras-negocio INGERIR|BRIEF|AUDITAR)")
     s.set_defaults(func=cmd_modelo)
+    s = sub.add_parser("aprovar", help="registra a decisão do humano sobre o plano")
+    s.add_argument("--run", required=True)
+    s.add_argument("--decisao", required=True, choices=["aprovado", "ajustar", "cancelado"])
+    s.set_defaults(func=cmd_aprovar)
     s = sub.add_parser("passo")
     s.add_argument("--run", required=True)
     s.add_argument("--passo", type=int, required=True)

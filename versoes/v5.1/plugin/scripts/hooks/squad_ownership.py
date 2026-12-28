@@ -126,7 +126,8 @@ def main():
     agent = agent_name(payload)
     cfg = load(root)
     text = written_text(tool_input)
-    reason = decide(agent, rel, cfg, inside) or (
+    do_painel = "As respostas e mensagens do painel são só do humano." if inside and rel.startswith(".squad/painel/") else None
+    reason = do_painel or decide(agent, rel, cfg, inside) or (
         (pii_reason(rel, text, cfg) or secret_reason(rel, text, cfg, root)) if inside else None)
     if reason:
         tipo = "LgpdBlock" if reason.startswith("LGPD") else "SecretBlock" if reason.startswith("SEGREDO") else "OwnershipBlock"

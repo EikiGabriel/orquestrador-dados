@@ -14,6 +14,7 @@ Mapeie, sem alterar nada:
 - no repositório: cada objeto por nome em SQL, modelos, scripts, DAGs, IaC, consultas de BI, testes e docs (`git grep -n`, com variações de schema e caixa);
 - linhagem upstream e downstream, com arquivo:linha;
 - consumidores registrados em `.squad/context/contexto.md`;
+- **Power BI** (há pasta `*.SemanticModel` ou `*.Dataset`): `python3 .squad/bin/squad_powerbi.py impacto <schema.tabela> [--coluna <c>]` lista as colunas, medidas, páginas e visuais que quebram. Cite-os no mapa pelo nome do relatório e da página. `.pbix` é binário: vai em NÃO VERIFICADO, com o aviso do script. `ferramenta_bi` no `project.md` sem projeto no repositório = consumidor externo que você não consegue conferir: diga isso;
 - histórico com `git log -S'<nome>' --oneline` quando ajudar.
 
 Classe de cada mudança: **COMPATÍVEL** (coluna nova anulável, tabela nova), **ATENÇÃO** (mesmo schema com semântica nova, tipo alargado) ou **QUEBRA** (coluna removida, renomeada ou de outro tipo, granularidade nova, recurso destruído). Para QUEBRA e ATENÇÃO com consumidor fora do squad, proponha a estratégia: view de compatibilidade, versão paralela `_v2` ou período de convivência.

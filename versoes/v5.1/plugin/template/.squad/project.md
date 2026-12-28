@@ -45,6 +45,7 @@ Cada agente roda os gates da sua área. `obrigatório = sim` reprova a iteraçã
 | sec.iac | <PREENCHER: ex.: checkov -d infra --quiet --compact> | seguranca | não |
 | sec.secrets | <PREENCHER: ex.: gitleaks detect --no-banner --redact> | seguranca | não |
 | sec.code | <PREENCHER: ex.: semgrep --config auto --error> | seguranca | não |
+| bi.check | <PREENCHER se houver projeto .pbip no repositório: python3 .squad/bin/squad_powerbi.py verificar> | eng-dados | sim (se houver .pbip) |
 | orq.validate | <PREENCHER se modo COMPLETO: ex.: python -c "from airflow.models import DagBag; d=DagBag('dags', include_examples=False); assert not d.import_errors, d.import_errors" · dagster definitions validate> | eng-orquestracao | sim (COMPLETO) |
 | orq.test | <PREENCHER se houver: ex.: pytest tests/dags -q> | eng-orquestracao | não |
 | finops.estimate | <PREENCHER se houver: ex.: bq query --dry_run --use_legacy_sql=false --format=json "<sql>" · infracost breakdown --path infra> | /finops | não (sob demanda) |
@@ -67,6 +68,10 @@ O painel também captura links de execução que os comandos imprimirem, mas só
 - Airflow: <PREENCHER ou apague a linha>
 - Databricks: <PREENCHER ou apague a linha>
 
+## BI
+- ferramenta_bi: <PREENCHER: powerbi | tableau | looker | metabase | nenhum>
+- pasta_bi: <PREENCHER: pasta com o projeto .pbip ou as consultas do BI; nenhuma se o BI fica fora do repositório>
+
 ## Orquestração
 - orquestrador: <PREENCHER: airflow | composer | mwaa | dagster | prefect | step-functions | databricks-workflows | dbt-cloud | cron | ci-agendado | manual | nenhum>
 - modo_eng_orquestracao: <PREENCHER: COMPLETO se houver orquestrador de verdade (o eng-orquestracao constrói DAGs quando a tarefa toca agendamento); LEVE para cron/CI/manual/nenhum (o agente não entra; a varredura e a segurança cobrem)>
@@ -87,6 +92,14 @@ O painel também captura links de execução que os comandos imprimirem, mas só
 ## FinOps (sob demanda)
 - Registro: `.squad/finops/custos.md` e `custos.jsonl` (via `squad_finops.py`)
 - Preços: `.squad/finops/precos.json` (vem com a tabela de lista da Anthropic e a data da conferência; ajuste ao seu contrato)
+
+## Aprovação do plano
+- aprovar_plano: sim
+- `sim` = nas tarefas M e G, o squad mostra o plano com a estimativa de custo e espera o seu ok antes de construir; `sempre` = também nas pequenas (P); `nao` = segue direto
+
+## Painel
+- painel_automatico: sim
+- `nao` = o painel deixa de abrir sozinho com /regras, /squad e /squad-retomar
 
 ## Orçamento do squad (vale sempre, independente do finops)
 - orcamento_run_usd: 25

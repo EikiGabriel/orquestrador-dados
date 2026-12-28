@@ -34,7 +34,11 @@ Na mesma mensagem:
 - `perfilador-dados`, se há fonte nova ou alterada sem perfil válido;
 - `explorador-impacto`, se algo existente muda.
 
-**Perguntas:** junte numa interação só, cada uma com a opção recomendada:
+**Perguntas:** use a ferramenta AskUserQuestion (até 4 perguntas por chamada; se houver mais, chame de novo). O painel mostra as opções como botões. Em cada uma:
+- a pergunta explica o tema sozinha, sem depender do que você escreveu antes, e começa com o ID (`Q-3: …`);
+- as opções do brief viram `options`, com a recomendada primeiro e `(Recomendado)` no fim do label; a consequência vai na `description`.
+
+Sem a ferramenta (execução não assistida), escreva as perguntas em texto, com a recomendada, e pare. Pergunte:
 - as `Q-n [A]` e PENDENTES do brief;
 - as `PERGUNTA-CONTRATO` do impacto;
 - as perguntas que as surpresas do perfil levantam.
@@ -66,6 +70,13 @@ Sem resposta para um item A, não siga para o build (BLOQUEADO). Item B sem resp
 
 No modo P bastam 2 ou 3 CA. Depois rode `python3 .squad/bin/squad.py passo --run <run> --passo 2 --iter 1`. Exit 4 = plano incompleto: complete e rode de novo.
 
+**Aprovação do plano.** Se sair `PROXIMO: PEDIR_APROVACAO`, o build está bloqueado até o ok do humano:
+1. Mostre em até 10 linhas: o que vai ser criado ou mudado, o que não muda, as premissas e a linha `ESTIMATIVA` como saiu.
+2. Pergunte com AskUserQuestion, com `header` igual a `Plano` e a estimativa dentro da pergunta. Opções: `Aprovar (Recomendado)`, `Ajustar` e `Cancelar`.
+3. Rode `python3 .squad/bin/squad.py aprovar --run <run> --decisao aprovado|ajustar|cancelado`. Em `ajustar`, ou se a pessoa escreveu um pedido, mude o plano, rode o `passo --passo 2` e pergunte de novo. Em `cancelado`, encerre.
+
+Nunca rode `aprovar` sem uma resposta do humano a essa pergunta. Sem a ferramenta, pergunte em texto e pare.
+
 ## Passo 3: build (iteração N)
 Na mesma mensagem, só os donos com item:
 - `eng-dados`;
@@ -93,8 +104,8 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 |---|---|
 | `ENCERRAR` / `ENCERRAR_COM_BACKLOG` | Passo 7 |
 | `NOVA_ITERACAO` | Passo 3 com N+1. Só os donos listados, com os tickets e o modelo impressos |
-| `PERGUNTAR_HUMANO` | Leia só a seção de decisões ou riscos e pergunte |
-| `ESCALAR_LIMITE` / `ESCALAR_ORCAMENTO` | Mostre os tickets abertos e pergunte. Não abra iteração sozinho |
+| `PERGUNTAR_HUMANO` | Leia só a seção de decisões ou riscos e pergunte com AskUserQuestion |
+| `ESCALAR_LIMITE` / `ESCALAR_ORCAMENTO` | Mostre os tickets abertos e pergunte com AskUserQuestion. Não abra iteração sozinho |
 | `SEM_REVISAO` | Peça ao revisor o bloco `squad:resumo` |
 
 - Só ALTA/CRÍTICA reabre iteração.
@@ -102,13 +113,15 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 
 ## Passo 7: encerramento
 1. M/G aprovado: `documentador` uma vez, só com o que mudou. No P não há documentador: o resumo final basta.
-2. `python3 .squad/bin/squad.py final --run <run>`. Risco aceito sem dono ou prazo impede fechar como aprovado.
-3. Responda ao usuário em até 12 linhas:
+2. Grave `98-acoes-humanas.md`: uma linha por ação que só o humano pode fazer, com o comando pronto e a ordem. Nenhuma: `- Nada.`
+3. `python3 .squad/bin/squad.py final --run <run>`. Ele grava o `99-final.md`, que a pessoa lê no painel (**Revisar entrega**) e que vira o texto do PR. Risco aceito sem dono ou prazo impede fechar como aprovado.
+4. Responda ao usuário em até 12 linhas:
    - entrega e veredito;
    - backlog com dono;
    - riscos com dono e prazo;
    - **ações humanas** com o comando pronto;
-   - custo e modelos.
+   - custo e modelos;
+   - que o PR sai pelo botão **Revisar entrega** do painel (`/painel` abre). Você não faz push nem PR.
 
 ## Retomar
 `python3 .squad/bin/squad_ledger.py estado show --run <run>`. Continue do passo seguinte, na mesma iteração. Nunca refaça build já commitado: rode `pos-build`.

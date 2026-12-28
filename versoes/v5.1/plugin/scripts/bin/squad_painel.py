@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Painel ao vivo do Data Squad: veja os agentes trabalhando e os documentos do projeto.
 
-Uso (na raiz do projeto, num terminal à parte):
+Abre sozinho quando você manda /regras, /squad, /squad-retomar ou /painel no Claude Code
+(desligue com "- painel_automatico: nao" no project.md). Para abrir à mão, na raiz do projeto:
   python3 .squad/bin/squad_painel.py              abre http://127.0.0.1:8765
   python3 .squad/bin/squad_painel.py --porta 9000
   python3 .squad/bin/squad_painel.py --demo       simula um run do desafio do repasse (sem squad, sem custo)
@@ -21,12 +22,14 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
 import uuid
 from datetime import datetime, timezone
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -42,6 +45,8 @@ except ImportError:  # rodando de dentro do plugin: o módulo fica em scripts/ho
         import squad_segredos
     except ImportError:  # pragma: no cover
         squad_segredos = None
+
+import squad_entrega  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(AQUI))
 CPF_RE = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
@@ -200,6 +205,8 @@ def estado_run(rid):
     return {"id": rid, "estado": {k: est.get(k) for k in ("status", "passo", "iter", "modo", "criado_em", "modelos")},
             "tarefa": mascarar(ler(os.path.join(pasta, "00-tarefa.md")).strip())[:2000],
             "etapas": etapas(arquivos), "relatorios": relatorios,
+            "resultado": est.get("resultado"), "estimativa": est.get("estimativa"), "aprovacao": est.get("aprovacao"),
+            "tem_branch": bool((est.get("git") or {}).get("ativo")), "pr": est.get("pr"),
             "ca": linhas_com(brief, r"\bCA-\d+"), "perguntas": linhas_com(brief, r"\bQ-\d+|PENDENTE|PERGUNTA"),
             "premissas": linhas_com(brief, r"PREMISSA|\bP-\d+\b", 8),
             "veredito": veredito, "tickets": tks, "riscos": mascarar(riscos), "custo": custo(rid)}
@@ -319,6 +326,45 @@ def agentes_info():
     return out
 
 
+# ---------------------------------------------------------------- perguntas ----
+def pasta_perguntas():
+    return os.path.join(ROOT, ".squad", "painel", "perguntas")
+
+
+def perguntas_abertas():
+    """Perguntas que um hook vivo está esperando (ele renova o mtime a cada 0,5 s)."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(glob.escape(pasta_perguntas()), "*.json"))):
+        if p.endswith(".resposta.json"):
+            continue
+        try:
+            if time.time() - os.path.getmtime(p) < 5 and not os.path.exists(p[:-5] + ".resposta.json"):
+                with open(p, encoding="utf-8") as fh:
+                    out.append(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def responder(pid, corpo):
+    """Grava a resposta do humano; None se deu certo, ou o motivo da recusa."""
+    aberta = next((q for q in perguntas_abertas() if q.get("id") == pid), None)
+    if not aberta:
+        return "essa pergunta já foi respondida ou voltou para o terminal"
+    if corpo.get("terminal"):
+        r = {"terminal": True}
+    else:
+        dadas = corpo.get("answers") if isinstance(corpo.get("answers"), dict) else {}
+        r = {"answers": {q["question"]: str(dadas.get(q["question"]) or "").strip()[:MAX_MSG] for q in aberta["questions"]}}
+        if not all(r["answers"].values()):
+            return "falta responder alguma pergunta"
+    p = os.path.join(pasta_perguntas(), aberta["id"] + ".resposta.json")
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(r, fh, ensure_ascii=False)
+    os.replace(p + ".tmp", p)
+    return None
+
+
 # ---------------------------------------------------------------- mensagens ----
 TOKEN = secrets.token_urlsafe(24)
 MAX_MSG = 4000
@@ -377,7 +423,7 @@ def estado_lider():
         except ValueError:
             continue
         if e.get("agente") == "lider":
-            ultimo = e.get("ev")
+            ultimo = "pergunta" if e.get("pergunta") else e.get("ev")  # pergunta aberta: a sessão está viva
             sessao = e.get("sessao") or sessao
     return ultimo == "aguardando", sessao
 
@@ -455,15 +501,31 @@ class Painel(BaseHTTPRequestHandler):
             if u.path in ("/", "/index.html"):
                 return self.enviar(ler(os.path.join(AQUI, "squad_painel.html")).replace("__SQUAD_TOKEN__", TOKEN),
                                    "text/html; charset=utf-8")
+            if u.path.startswith("/api/") and "checar" not in q:
+                VISTO["pagina"] = time.time()
+                if q.get("visivel") == "1":
+                    VISTO["visivel"] = time.time()
             if u.path == "/api/geral":
                 return self.enviar(json.dumps({"projeto": projeto(), "runs": runs(), "agentes": agentes_info(),
                                                "raiz": os.path.basename(ROOT), "raiz_abs": ROOT, "demo": DEMO["ativo"],
+                                               "pagina_aberta": time.time() - VISTO["pagina"] < 90,
+                                               "visivel_ha": round(time.time() - VISTO["visivel"], 1),
                                                "retomada": {"ativa": RETOMADA["ativa"], "rodando": RETOMADA["rodando"],
                                                             "disponivel": bool(claude_bin())}}, ensure_ascii=False))
             if u.path == "/api/run":
                 return self.enviar(json.dumps(estado_run(q.get("id", "")), ensure_ascii=False))
             if u.path == "/api/eventos":
-                return self.enviar(json.dumps(eventos(q.get("run", ""), int(q.get("pos", "0") or 0)), ensure_ascii=False))
+                r = eventos(q.get("run", ""), int(q.get("pos", "0") or 0))
+                return self.enviar(json.dumps(dict(r, abertas=perguntas_abertas()), ensure_ascii=False))
+            if u.path == "/api/entrega":
+                e = squad_entrega.entrega(ROOT, q.get("run", ""))
+                if e:
+                    e["final"] = mascarar(e["final"])
+                return self.enviar(json.dumps(e, ensure_ascii=False), codigo=200 if e else 404)
+            if u.path == "/api/diff":
+                t = squad_entrega.diff(ROOT, q.get("run", ""), q.get("arquivo", ""))
+                return self.enviar(json.dumps({"diff": mascarar(t)} if t is not None else {"erro": "arquivo fora desta entrega"},
+                                              ensure_ascii=False), codigo=200 if t is not None else 404)
             if u.path == "/api/docs":
                 return self.enviar(json.dumps(documentos(), ensure_ascii=False))
             if u.path == "/api/doc":
@@ -481,14 +543,27 @@ class Painel(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         if host not in ("127.0.0.1", "localhost") or self.headers.get("X-Squad-Token") != TOKEN:
             return self.enviar(json.dumps({"erro": "não autorizado"}), codigo=403)
-        if u.path not in ("/api/mensagem", "/api/retomada"):
+        if u.path not in ("/api/mensagem", "/api/retomada", "/api/resposta", "/api/pr"):
             return self.enviar(json.dumps({"erro": "não encontrado"}), codigo=404)
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 64_000)
             corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            corpo = corpo if isinstance(corpo, dict) else {}
             texto = str(corpo.get("texto") or "").strip()[:MAX_MSG]
         except (ValueError, UnicodeDecodeError):
             return self.enviar(json.dumps({"erro": "corpo inválido"}), codigo=400)
+        if u.path == "/api/resposta":
+            erro = responder(str(corpo.get("id") or ""), corpo)
+            return self.enviar(json.dumps({"erro": erro} if erro else {"ok": True}, ensure_ascii=False), codigo=409 if erro else 200)
+        if u.path == "/api/pr":
+            if DEMO["ativo"]:
+                return self.enviar(json.dumps({"ok": False, "msg": "No demo o PR não é criado."}))
+            with TRAVA_PR:  # dois cliques não criam dois PRs
+                try:
+                    r = squad_entrega.criar_pr(ROOT, str(corpo.get("run") or ""), mascarar)
+                except (OSError, subprocess.SubprocessError) as e:
+                    r = {"ok": False, "msg": f"não consegui criar o PR: {type(e).__name__}"}
+            return self.enviar(json.dumps(r, ensure_ascii=False))
         if u.path == "/api/retomada":
             RETOMADA["ativa"] = bool(corpo.get("ativa"))
             if RETOMADA["ativa"]:
@@ -500,23 +575,102 @@ class Painel(BaseHTTPRequestHandler):
 
 
 DEMO = {"ativo": False}
+TRAVA_PR = threading.Lock()
+
+
+# ------------------------------------------------------- abrir sozinho ----
+VISTO = {"pagina": 0.0, "visivel": 0.0, "inicio": time.time()}  # último pedido vindo de uma página aberta
+PORTA_PADRAO = 8765
+PARAR_APOS_S = 1800  # aberto sozinho e sem nenhuma página por 30 min: encerra
+
+
+def arquivo_porta():
+    return os.path.join(ROOT, ".squad", "painel", "porta")
+
+
+def mesma_pasta(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def painel_no_ar():
+    """(url, tem_pagina_aberta) do painel deste projeto, ou None."""
+    try:
+        with open(arquivo_porta(), encoding="utf-8") as fh:
+            url = f"http://127.0.0.1:{int(fh.read())}"
+        direto = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with direto.open(url + "/api/geral?checar=1", timeout=1) as r:
+            g = json.load(r)
+        return (url, bool(g.get("pagina_aberta"))) if mesma_pasta(g["raiz_abs"], ROOT) else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def porta_livre(porta=PORTA_PADRAO):
+    for p in range(porta, porta + 50):
+        with socket.socket() as s:
+            s.settimeout(0.3)
+            if s.connect_ex(("127.0.0.1", p)) != 0:
+                return p
+    sys.exit("não achei porta livre para o painel")
+
+
+def abrir_navegador(url):
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+                                                 or "microsoft" in os.uname().release.lower()):
+        return  # sem tela, o webbrowser poderia abrir um navegador de texto
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+
+
+def garantir():
+    """Sobe o painel solto, se este projeto ainda não tem um, e abre a página se ela não está aberta."""
+    achado = painel_no_ar()
+    if not achado:
+        os.makedirs(os.path.dirname(arquivo_porta()), exist_ok=True)
+        cmd = [sys.executable, "-B", os.path.abspath(__file__), "--raiz", ROOT, "--automatico"]
+        solto = {"start_new_session": True}
+        if os.name == "nt":
+            solto = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+        with open(os.path.join(ROOT, ".squad", "painel", "painel.log"), "w", encoding="utf-8") as log:
+            subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **solto)
+        for _ in range(30):
+            time.sleep(0.1)
+            achado = painel_no_ar()
+            if achado:
+                break
+    if not achado:
+        return None
+    if not achado[1]:
+        abrir_navegador(achado[0])
+    return achado[0]
+
+
+def encerrar_sem_uso(srv):
+    while time.time() - max(VISTO["pagina"], VISTO["inicio"]) < PARAR_APOS_S:
+        time.sleep(30)
+    srv.shutdown()
 
 
 def main():
     global ROOT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--porta", type=int, default=8765)
+    ap.add_argument("--porta", type=int, help="padrão: 8765, ou a próxima livre")
     ap.add_argument("--raiz", help="raiz do projeto (padrão: a pasta que contém .squad/)")
     ap.add_argument("--demo", action="store_true", help="simula um run do desafio do repasse num diretório temporário")
     ap.add_argument("--velocidade", type=float, default=1.0, help="no --demo: 2 = duas vezes mais rápido")
     ap.add_argument("--sem-navegador", action="store_true")
+    ap.add_argument("--garantir", action="store_true", help="abre o painel em segundo plano, se ainda não estiver aberto")
+    ap.add_argument("--automatico", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--sem-retomar", action="store_true",
                     help="não retomar sozinho a sessão do líder parado quando chega mensagem pelo chat")
     ap.add_argument("--permissao", default="auto",
                     help="modo de permissão da retomada (claude -p --permission-mode); padrão: auto")
     ap.add_argument("--modelo", help="modelo da retomada (padrão: o do Claude Code)")
     a = ap.parse_args()
-    RETOMADA.update(ativa=not a.sem_retomar, permissao=a.permissao, modelo=a.modelo)
+    # aberto sozinho = o terminal do Claude Code está aberto: retomar criaria uma segunda conversa
+    RETOMADA.update(ativa=not (a.sem_retomar or a.automatico), permissao=a.permissao, modelo=a.modelo)
     if a.demo:
         import squad_painel_demo
         ROOT = squad_painel_demo.preparar()
@@ -526,12 +680,29 @@ def main():
         ROOT = os.path.abspath(a.raiz)
     if not os.path.isdir(os.path.join(ROOT, ".squad")):
         sys.exit(f"não achei .squad/ em {ROOT}. Rode na raiz do projeto, use --raiz, ou experimente --demo.")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.porta), Painel)
-    url = f"http://127.0.0.1:{a.porta}"
+    if a.garantir:
+        url = garantir()
+        print(url or "o painel não subiu; veja .squad/painel/painel.log")
+        return
+    if not (a.demo or a.automatico or a.porta) and painel_no_ar():
+        url = painel_no_ar()[0]
+        print(f"O painel deste projeto já está aberto em {url}")
+        if not a.sem_navegador:
+            abrir_navegador(url)
+        return
+    porta = a.porta or porta_livre()
+    srv = ThreadingHTTPServer(("127.0.0.1", porta), Painel)
+    url = f"http://127.0.0.1:{porta}"
+    if not a.demo:
+        os.makedirs(os.path.dirname(arquivo_porta()), exist_ok=True)
+        with open(arquivo_porta(), "w", encoding="utf-8") as fh:
+            fh.write(str(porta))
+    if a.automatico:
+        threading.Thread(target=encerrar_sem_uso, args=(srv,), daemon=True).start()
     print(f"Painel do squad em {url}  (projeto: {ROOT})" + ("  [DEMO]" if a.demo else ""))
     print("Ctrl+C para sair.")
-    if not a.sem_navegador:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    if not (a.sem_navegador or a.automatico):
+        threading.Timer(0.8, lambda: abrir_navegador(url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

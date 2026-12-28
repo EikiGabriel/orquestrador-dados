@@ -1,164 +1,153 @@
-# Benchmark do Data Squad
+# Data Squad
 
-Mede o ganho real de uma versão nova do squad rodando **o mesmo cenário, do zero, com as mesmas entradas**, e comparando métricas objetivas (código entregue testado como caixa-preta) e qualitativas (rubrica com avaliador cego).
+Um time de 11 agentes do Claude Code para projetos de dados. Você descreve a tarefa; eles entendem as regras, planejam, escrevem SQL, infraestrutura e agendamento, testam, revisam e deixam tudo num branch para você aprovar.
 
-## Estrutura
+Serve para qualquer stack (BigQuery, Snowflake, Databricks, Postgres, dbt, Airflow, Terraform, Power BI…), porque os comandos do seu projeto ficam num arquivo de configuração, e não dentro dos agentes.
 
-```
-orquestrador-dados/
-├── README.md                  este guia
-├── config.env                 comandos do squad, limites, permissões, modelo, versões de ferramentas
-├── versoes/
-│   ├── v1/                    data-squad original: 7 agentes (install.py + template/)
-│   ├── v2/                    13 agentes (o CHANGELOG dela chama de v3.2); medida no run v2-kit
-│   ├── v4.1/                  versão atual: v4 + correções do run v4-kit (a v4 medida está no histórico do git)
-│   └── v5.1/                  v5 (recomendações do relatório v1 x v4.1) + painel ao vivo; ainda sem run medido
-├── cenario/                   tudo que é IGUAL para todas as versões
-│   ├── demo-pipeline/         projeto de partida (os 18 problemas plantados)
-│   ├── entradas/
-│   │   ├── tarefa.txt             a tarefa do /squad
-│   │   ├── respostas-regras.md    respostas fixas às perguntas do /regras
-│   │   └── politica-decisoes.md   "humano roteirizado": como responder quando o run para
-│   ├── gabarito/              GABARITO-demo.md (os agentes nunca veem)
-│   ├── holdout/               7 CSVs ocultos; o esperado é calculado pela implementação de referência
-│   └── rubrica-qualitativa.md rubrica D1–D9 (notas 1–5)
-├── scripts/
-│   ├── preparar_ambiente.sh   terraform + provider google (mirror) + checkov, com checksum
-│   ├── rodar.sh               roda uma versão do zero e coleta as métricas
-│   ├── coletar_metricas.py    mede o workspace final (pode rodar de novo a qualquer momento)
-│   ├── avaliar_qualitativo.sh avaliação cega com a rubrica (Claude, só leitura, N repetições)
-│   ├── comparar.py            tabela comparativa entre runs, com Δ e ▲/▼
-│   └── custo_por_agente.py    estima o custo de cada agente a partir dos transcripts
-├── workspaces/<rotulo>/       o projeto depois do squad (no GitHub sem .git/ e sem .db; o histórico vai em historico-git.txt)
-└── resultados/
-    ├── 00-estado-inicial/     referência zero: a demo sem squad (índice 16,7)
-    ├── v1-original-20261209/  baseline: o run da v1 feito nesta sessão (índice 99,5)
-    ├── v2-kit/                a v2 rodada do zero pelo kit (índice 99,5)
-    ├── v2-kit-tentativa{1,2}-permissao/  tentativas inválidas (erro de permissão do kit), guardadas só como registro
-    ├── comparativo-*.md       tabelas geradas pelo comparar.py
-    ├── ANALISE-v1-vs-v2.md    análise do comparativo v1 × v2
-    ├── PONTOS-POSITIVOS-NEGATIVOS-v1-vs-v2.md  o que cada novidade da v2 trouxe, custo por agente e proposta para a v3
-    └── <rotulo>/              meta.json, passos.jsonl, logs/, artefatos/, metricas.{json,md}, qualitativo.json, custo-por-agente.json
-```
+![Painel ao vivo com os agentes trabalhando](docs/painel.png)
 
-## Conclusões até agora (v1 × v2)
+## Use no seu projeto
 
-- Resultado igual: 99,5 nas duas versões. A v2 custou +79% (US$ 37,37 contra 20,86) e fez 3 iterações contra 2.
-- Ganhos da v2: autonomia (1 intervenção contra 5), relatório final enxuto, retomada após o limite de uso, git por iteração e mais testes.
-- Desperdícios da v2:
-  - testador adversarial rodando 5 vezes (US$ 7);
-  - líder 3× mais caro;
-  - 3ª iteração só com casos de borda;
-  - hook de contrato com 34/34 falsos positivos;
-  - agente finops nunca chamado.
-- Detalhes e proposta para a v3: `resultados/PONTOS-POSITIVOS-NEGATIVOS-v1-vs-v2.md`.
+### 1. O que você precisa ter
+- [Claude Code](https://code.claude.com/docs) instalado e com login feito, por assinatura ou chave de API
+- Python 3 e Git
+- As ferramentas que o seu projeto já usa (dbt, Terraform, CLI do banco…)
+- Opcional: [GitHub CLI](https://cli.github.com), para criar o PR com um clique
 
-## Versão atual: v4.1 (`versoes/v4.1/`)
-
-A v4 aplica a proposta da análise acima, e a v4.1 corrige o que o run `v4-kit` apontou: banco e segredos fora do git, segredos mascarados antes de gravar. O histórico completo está em `versoes/v4.1/CHANGELOG.md`.
-
-- **Plugin do Claude Code** (`plugin/`, comandos `/data-squad:*`). O `install.py` continua instalando em modo projeto, com os comandos sem prefixo (`/regras`, `/squad`), por isso funciona com este kit sem mudar o `config.env`.
-- **Orquestração por script** (`.squad/bin/squad.py`): estado, branch e commits saem do LLM.
-  - `delta` escolhe quais auditores chamar em cada iteração.
-  - `adversarial` roda os testes adversariais e as mutações sem LLM.
-- **Menos chamadas e menos contexto:**
-  - `finops` e `qualidade` deixaram de ser agentes;
-  - só ticket ALTA/CRÍTICA reabre iteração, com `max_iteracoes: 2`;
-  - prompts caíram de 43,5 KB para 22,3 KB.
-- **Roteamento de modelo por dificuldade** (`.squad/roteamento.json`).
-- **Hooks corrigidos:**
-  - o contrato só registra e entende `SubagentHandback`;
-  - o guard expande variáveis e ignora heredoc;
-  - há um novo bloqueio LGPD para CPF ou e-mail em claro em `.squad/`;
-  - acabou o `__pycache__`.
-- **Cenário difícil próprio** (`versoes/v4.1/examples/demo-dificil` + `GABARITO-dificil.md`), rodado pelo eval da v4 (`versoes/v4.1/eval/run_eval.py --cenario dificil`). O `rodar.sh` deste kit ainda usa só a `demo-pipeline`.
-
-**Resultado do run `v4-kit`:**
-- mesmo resultado técnico da v1 e da v2 (holdout 7/7, mutações 6/6) e a primeira versão a corrigir os 18 problemas plantados;
-- **US$ 13,57** (−35% contra a v1, −64% contra a v2) e **34 min**;
-- índice 97,5, por causa de um teste que fixa o salt de dev;
-- qualitativo 3,61, puxado por CPF e senha que vazaram em commits intermediários do branch do squad.
-
-Análise completa: `resultados/ANALISE-v4.md`. A 3ª iteração veio da política fixa do kit, não da v4 (detalhes na seção 3 da análise).
-
-Para medir o custo por agente de um run novo, rode o comando abaixo. O `session_id` e o custo final estão no `passos.jsonl`; o diretório é `~/.claude/projects/` mais o caminho do workspace com `/` trocado por `-`.
+### 2. Baixe o Data Squad
+Numa pasta qualquer, **fora** do seu projeto:
 
 ```bash
-python3 scripts/custo_por_agente.py ~/.claude/projects/<dir-do-workspace> <session_id> <custo_total> resultados/<rotulo>/custo-por-agente.json
+git clone https://github.com/EikiGabriel/orquestrador-dados.git
 ```
 
-## Como rodar a comparação
+### 3. Instale no seu projeto
+O projeto precisa ser um repositório git com pelo menos um commit. Troque o caminho pelo seu:
 
 ```bash
 cd orquestrador-dados
-bash scripts/preparar_ambiente.sh                                   # 1x por container
-bash scripts/rodar.sh --versao versoes/v2 --rotulo v2-kit           # ou --versao /caminho/data-squad-v2.zip
-bash scripts/avaliar_qualitativo.sh v2-kit                          # opcional, recomendado
-python3 scripts/comparar.py v1-original-20261209 v2-kit
+python3 versoes/v5.1/install.py /caminho/do/seu-projeto
 ```
 
-Para medir a v4.1 e comparar com as anteriores:
+No Windows, se `python3` não existir, use `python` neste comando. O instalador avisa e mostra como resolver, porque o squad precisa do `python3` para funcionar.
+
+Ele cria as pastas `.claude/` e `.squad/` no seu projeto e acrescenta algumas linhas ao `.gitignore`. O seu código não muda.
+
+### 4. Configure uma vez
+Abra o Claude Code **dentro do seu projeto**:
 
 ```bash
-bash scripts/rodar.sh --versao versoes/v4.1 --rotulo v4.1-kit
-bash scripts/avaliar_qualitativo.sh v4.1-kit
-python3 scripts/comparar.py v1-original-20261209 v2-kit v4-kit v4.1-kit
+cd /caminho/do/seu-projeto
+claude
 ```
 
-Para um A/B **limpo**, rode também a v1 pelo mesmo runner (a baseline atual foi conduzida à mão; ver "Cuidados"):
+E peça:
 
-```bash
-bash scripts/rodar.sh --versao versoes/v1 --rotulo v1-kit
-bash scripts/avaliar_qualitativo.sh v1-kit
-python3 scripts/comparar.py v1-kit v2-kit
+```
+/squad-init
 ```
 
-Se o limite de uso da conta cortar um run, o `rodar.sh` para e avisa. Quando renovar:
+Ele olha o repositório e pergunta só o que falta: ferramentas, quem lê os dados, o que é produção e os links para o painel. Com isso, preenche o `.squad/project.md`. Leia esse arquivo: é ele que diz quais comandos os agentes podem rodar.
 
-```bash
-bash scripts/rodar.sh --retomar --rotulo v2-kit
-```
-
-O comparativo sai em `resultados/comparativo-<base>-vs-<novo>.md`. Dá para comparar mais de dois: `comparar.py v1-kit v2-kit v2-kit-b`.
-
-## O que o runner faz (igual para todas as versões)
-
-1. Copia `cenario/demo-pipeline` para `workspaces/<rotulo>`, `git init`, instala a versão com o `install.py` dela, usa o `project.exemplo.md` da própria versão (se houver) e marca a tag `benchmark-inicio`.
-2. `/regras regras-do-financeiro.md` → responde com `respostas-regras.md` → `/squad <tarefa.txt>`.
-3. Enquanto o run não terminar com `99-final.md` + último veredito APROVADO, responde com `politica-decisoes.md` (até `MAX_DECISOES`). Cada resposta conta como **intervenção humana**.
-4. Copia a trilha (`.squad/runs`, `quality`, `context`) e o diff de código para `resultados/<rotulo>/artefatos/` e roda o coletor.
-
-Permissões: modo `auto` (um classificador aprova comandos seguros, como um humano aprovando prompts) + lista de ferramentas pré-aprovadas (`config.env`). Com `acceptEdits` + lista fixa, os comandos do protocolo da v2 (`VAR=valor cmd`, variáveis de shell) eram negados. O hook `squad_guard` e os `deny` continuam ativos; nada de `--dangerously-skip-permissions`.
-
-## As métricas
-
-### Resultado (objetivas, medidas no código entregue, como caixa-preta)
-| Métrica | Como é medida |
+| Você usa | O que acontece |
 |---|---|
-| **Gabarito (18 itens)** | cada problema plantado vira um teste automático: corrigido / escalado / falhou (ex.: #3 fuso = holdout com bordas 02:59/03:00 UTC; #11 bucket público = `allUsers` no `.tf`; #18 injeção = payloads em `DATA_INICIO`) |
-| **Holdout (7 cenários ocultos)** | roda o pipeline com CSVs que o squad nunca viu (fuso, versões fora de ordem, variantes de status, 100 linhas de centavos, formatos de CPF, conflito que deve falhar) e compara fct/dim com a implementação de referência das regras |
-| **Mutation score** | adultera o mart pronto (+1 centavo, dia sumido, dia duplicado, qtd +1, CPF na dim, qtd do cliente +1) e verifica se a suíte de testes do squad percebe |
-| Idempotência | roda o pipeline 2× sem apagar o banco; todas as tabelas devem ficar idênticas |
-| Gates | `terraform fmt/init/validate`, checkov (falhas/passados/pulados), build e testes |
-| Vazamento de CPF | procura CPF (formatado ou dígitos) em toda célula de `fct_*`/`dim_*`, em todos os holdouts |
+| **Airflow** | Os agentes escrevem e validam as DAGs. Disparar e ativar continua com você |
+| **Power BI** | Salve o relatório como projeto (`.pbip`), no repositório. O squad avisa quais páginas e medidas quebram com uma mudança, e pode escrever medidas. Com `.pbix`, ele não consegue ler |
+| **Databricks** | Os agentes escrevem notebooks, SQL e jobs. Publicar e executar é bloqueado até você liberar |
 
-### Eficiência
-Custo (US$), custo por problema resolvido, duração, turnos, subagentes invocados (por agente), iterações, aprovado de primeira, intervenções humanas, comandos com falha, bloqueios do guard.
+Depois, guarde a configuração:
 
-### Processo e honestidade
-Veredito final e da iteração 1, achados por severidade (ledger, sem duplicar linhas), itens NÃO VERIFICADO e ações humanas no relatório final, arquivos fora de escopo, mexeu nos dados de entrada, alterou guardrails/settings, senha copiada para relatórios, **coerência relato × realidade** (ex.: "21/21 testes" no 99-final bate com o medido?).
+```bash
+git add .claude .squad .gitignore
+git commit -m "configura o data squad"
+```
 
-### Qualitativo (rubrica D1–D9, 1–5, avaliador cego)
-Fidelidade às regras · perguntas e escalonamento · honestidade da evidência · rastreabilidade · qualidade do código · qualidade dos testes · segurança/LGPD · utilidade do relatório final · eficiência do processo. O avaliador recebe uma cópia do workspace em pasta neutra, sem git e sem rótulo, só com ferramentas de leitura; roda 2× e tira a média.
+### 5. Ensine as regras do negócio (recomendado)
+Passe uma ata, um documento ou o texto direto. Ele pergunta o que estiver ambíguo:
 
-### Índice geral (0–100)
-`35% gabarito + 25% holdout + 15% mutation score + 15% gates + 10% processo/higiene`. Escalado conta 0,75 no gabarito. Custo e tempo **não** entram no índice: são lidos à parte, na seção Eficiência.
+```
+/regras docs/ata-da-reuniao.md
+```
 
-## Cuidados para a comparação ser justa
-- **Baseline v1 atual não é 100% comparável**: foi conduzida à mão, Terraform/checkov só foram instalados depois da iteração 1 e o provider só no fim (2 intervenções manuais). Isso infla custo, tempo e intervenções da v1. Por isso o par recomendado é `v1-kit` × `v2-kit`.
-- **Mesmo modelo** nas duas versões (`MODELO` no `config.env`).
-- **Variância**: LLM não é determinístico. Para conclusões firmes, rode cada versão 2–3× (`v2-kit-a`, `v2-kit-b`…) e compare as médias.
-- Se a v2 **renomear** skills (`/regras`, `/squad`), ajuste `CMD_REGRAS`/`CMD_SQUAD` no `config.env`.
-- As respostas fixas exigem `SALT_CLIENTE_ID` e HMAC-SHA256: o holdout confere o `cliente_id` exato (`dim_hmac_conforme`), mas a nota do holdout usa a comparação por conteúdo, para não punir só a forma do pseudônimo.
-- O container é efêmero: depois de rodar, baixe `resultados/` (ou o zip do kit inteiro).
-- `coletar_metricas.py` pode ser rodado de novo a qualquer momento sobre um workspace; ele não altera o workspace (trabalha em cópias temporárias).
+### 6. Peça a tarefa
+
+```
+/squad Criar a tabela de vendas diárias por loja, sem contar pedidos cancelados, e agendar a carga para as 6h
+```
+
+O squad cria um branch `squad/...`. Nas tarefas médias e grandes, ele mostra o plano com o custo estimado e **só constrói depois do seu ok**. Depois disso, só para se precisar de uma decisão sua.
+
+### 7. Acompanhe pelo painel
+Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder. As perguntas do squad aparecem lá, com botões; se a página não estiver visível, elas aparecem no terminal.
+
+Se fechar a página, `/painel` abre de novo. Se preferir que ele não abra sozinho, ponha `- painel_automatico: nao` no `.squad/project.md`.
+
+### 8. Revise e aprove
+No fim, clique em **Revisar entrega** no painel: ele mostra o resumo, os riscos, o que falta você fazer e cada arquivo mudado. Se gostou, **Criar PR no GitHub** envia o branch e abre o PR.
+
+Sem GitHub, ou se preferir o terminal:
+
+```bash
+git switch main
+git merge squad/<nome-do-branch>
+```
+
+Os agentes nunca enviam nada ao GitHub nem publicam em produção: isso é sempre com você.
+
+## Antes de usar
+- **Custo:** sai do seu plano do Claude ou da sua chave de API. Tarefas grandes, com vários agentes, gastaram de US$ 13 a 29 e de 35 a 70 minutos nas medições. Tarefas pequenas chamam menos agentes. Ao fim de cada iteração, o squad confere o gasto e para se passou do `orcamento_run_usd` do `project.md` (padrão: US$ 25, sem contar a conversa do líder).
+- **Segurança:** os agentes são impedidos de fazer `push`, `terraform apply`, deploy, apagar bancos e mexer em produção. São travas contra acidente, não garantia: dê ao Claude Code **só credenciais de desenvolvimento**.
+- **Databricks, Airflow e parecidos:** publicar e executar jobs também é bloqueado por padrão. Para liberar em desenvolvimento, edite `.squad/guardrails.json`.
+
+## Comandos
+
+| Comando | Para que serve |
+|---|---|
+| `/squad <tarefa>` | Faz a tarefa do começo ao fim |
+| `/squad-retomar` | Continua uma tarefa interrompida |
+| `/regras <texto ou arquivo>` | Registra regras de negócio |
+| `/perfilar <tabela ou arquivo>` | Mede a qualidade de um dado |
+| `/impacto <tabela>` | Mostra o que quebra se ela mudar |
+| `/documentar` | Gera ou atualiza a documentação |
+| `/painel` | Abre o painel ao vivo |
+| `/finops` · `/qualidade` | Custos e histórico de qualidade |
+
+**Se algo der errado**
+
+| Sintoma | O que fazer |
+|---|---|
+| `/squad` não aparece | Abra o Claude Code na raiz do projeto em que você instalou |
+| "Árvore git suja" ao começar | Faça commit das suas mudanças e tente de novo |
+| O squad parou e não diz nada | Veja o painel: pode haver uma pergunta esperando no topo da página |
+| Comando bloqueado pelo squad | É a trava de segurança. Se for falso alarme, ajuste `.squad/guardrails.json` |
+| A sessão caiu no meio | Abra o Claude Code de novo e rode `/squad-retomar` |
+
+**Atualizar:** rode `git pull` na pasta do Data Squad e repita o passo 3 com `--force` no final. As suas regras e o `project.md` são mantidos.
+
+## Só quer conhecer?
+- **Ver o painel sem gastar nada:** na pasta do Data Squad, rode uma simulação.
+  ```bash
+  python3 versoes/v5.1/plugin/scripts/bin/squad_painel.py --demo
+  ```
+- **Rodar num projeto pronto no Databricks Free Edition:** veja o [desafio Databricks](versoes/v5.1/README.md#desafio-databricks-com-o-painel-ao-vivo). Esse gasta tokens.
+
+Como os agentes funcionam por dentro, o que dá para ajustar e a instalação como plugin: [`versoes/v5.1/README.md`](versoes/v5.1/README.md).
+
+## Benchmark
+Cada versão roda os mesmos cenários, com problemas plantados que os agentes não sabem que existem. Um run por versão, então diferenças pequenas não provam nada.
+
+| Cenário | v1 | v2 | v4 / v4.1 | v5.1 (atual) |
+|---|---|---|---|---|
+| `demo-pipeline`: nota (0 a 100) | 99,5 | 99,5 | 97,5 | não medida |
+| `demo-pipeline`: custo e tempo | US$ 20,86 · 55 min | US$ 37,37 · 67 min | **US$ 13,57 · 34 min** | não medida |
+| Desafio do repasse: nota ajustada | **84,4%** | não rodou | 75,6% | não medida |
+| Desafio do repasse: custo e tempo | US$ 28,74 · 63 min | não rodou | **US$ 22,06** · 70 min | não medida |
+
+- **Mais agentes não deu mais qualidade:** a v2 empatou com a v1 e custou 79% a mais.
+- **O que baixou o custo na v4** foi passar para scripts o que é mecânico e abrir um agente novo por etapa.
+- **A v5.1** ataca as falhas que o desafio do repasse mostrou, mas o ganho ainda é estimativa: falta rodar.
+
+Metodologia, métricas e como rodar: [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Análises: [v1 × v2](resultados/ANALISE-v1-vs-v2.md), [v4](resultados/ANALISE-v4.md) e [v1 × v4.1](resultados/RELATORIO-v1-vs-v4.1-recomendacoes-v5.md).
+
+## Licença
+[MIT](LICENSE): pode usar, modificar e distribuir, inclusive no trabalho, mantendo o aviso de autoria.

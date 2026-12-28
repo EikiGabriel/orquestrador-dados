@@ -31,11 +31,29 @@ Use Glob, Grep e Read, sem alterar nada.
   - Há orquestrador de verdade: `modo_eng_orquestracao: COMPLETO`.
   - Só cron, CI, manual ou nenhum: `LEVE` (o agente não entra; a varredura e a segurança cobrem).
 - **Runner de testes:** precisa incluir `pasta_testes_adversariais`. Se não incluir, anote como pendência para o `eng-dados`.
+- **BI:** `*.SemanticModel`, `*.Dataset`, `*.Report` ou `*.pbip` (Power BI em texto), `*.pbix` (binário), `*.lkml`, `*.lvdash.json`, pastas `bi/`, `powerbi/`, `dashboards/`. Com projeto do Power BI, rode `python3 .squad/bin/squad_powerbi.py mapa`.
 
-## 2. Cheque as ferramentas
+## 2. Pergunte o que o repositório não diz
+Uma chamada só da ferramenta AskUserQuestion, com até 4 perguntas. O que você achou no passo 1 vira a opção recomendada, primeira da lista e com `(Recomendado)` no label. **Não pergunte o que já está claro no repositório.**
+
+1. **Ferramentas** (`multiSelect`): quais o projeto usa além das que você achou. Ex.: Airflow, Databricks, dbt, Power BI.
+2. **Consumidores:** quem lê os dados e não pode quebrar. Ex.: relatório do Power BI, outro time, sistema externo, ninguém ainda.
+3. **Produção:** existe ambiente de produção? Como ele se chama (projeto, conta, banco, catálogo)?
+4. **Links:** endereço do Airflow, do Databricks ou do Power BI para virar botão no painel. A pergunta diz para colar os endereços em "Outra resposta". Opções: `Só o repositório` (se o `origin` do git for uma página web) e `Coloco depois` (na seção "Links do ambiente" do `project.md`); sem `origin`, `Coloco depois` e `Não uso ferramenta web`.
+
+Só pergunte pelo que se aplica: sem orquestrador nem ferramenta web, não há link para pedir. Nunca peça senha, token ou string de conexão com senha. Sem a ferramenta (execução não assistida), siga com o que achou, marque `(inferido)` e liste as perguntas no fim.
+
+O que cada resposta muda:
+- **Airflow e parecidos:** `orquestrador`, `modo_eng_orquestracao: COMPLETO`, `pasta_dags` e o gate `orq.validate`. Se não há DAG no repositório, pergunte onde elas ficam.
+- **Power BI:** `ferramenta_bi: powerbi`, `pasta_bi` e, se há `.pbip`, o gate `bi.check`. Só `.pbix`, ou nada no repositório: explique que o squad não enxerga o relatório até ele ser salvo como projeto (Power BI Desktop: Arquivo > Salvar como > `.pbip`) e registre-o como consumidor.
+- **Consumidores:** `Consumidores dos dados` no `project.md`.
+- **Produção:** linha `prod` da tabela de ambientes e proposta de marcador no passo 5.
+- **Links:** seção "Links do ambiente", uma linha `- Rótulo: https://…` por link. Apague as linhas de exemplo que sobrarem.
+
+## 3. Cheque as ferramentas instaladas
 Rode `command -v` para: terraform, tflint, checkov, trivy, gitleaks, semgrep, sqlfluff, dbt, psql, bq, duckdb, sqlite3, airflow, dagster, infracost e python3.
 
-## 3. Preencha `.squad/project.md`
+## 4. Preencha `.squad/project.md`
 Troque cada `<PREENCHER>`. Marque `(inferido)` no que não foi confirmado.
 
 Gates com **comandos reais deste repo**, testados uma vez quando for seguro (leitura ou dev). Inclua:
@@ -48,16 +66,17 @@ Ferramenta ausente: deixe o comando e anote `(ferramenta ausente: instalar com .
 
 Comandos sem variáveis de shell nem `VAR=valor comando` no começo: a permissão do Claude Code trata isso como comando novo a cada vez.
 
-## 4. Proponha e aplique só com o ok do usuário
+## 5. Proponha e aplique só com o ok do usuário
 - **Marcadores de produção** específicos (projeto, conta, banco) em `.squad/guardrails.json`.
 - **Posse:** estreitar `eng-infra` e `eng-dados` às pastas reais em `.squad/ownership.json`; `eng-orquestracao` = `pasta_dags`; `documentador` = `pasta_docs`; `testador-adversarial` = `pasta_testes_adversariais`.
 - **Roteamento de modelos** (`.squad/roteamento.json`): mostre o padrão (opus para engenharia de dados, revisor, segurança e testador; sonnet para o resto) e pergunte se quer mudar.
 
-## 5. Git
+## 6. Git
 Sem repositório ou sem commit inicial: os checkpoints ficam desligados até haver um.
 
-## 6. Devolva ao usuário
+## 7. Devolva ao usuário
 - resumo da stack;
 - gates prontos × gates sem ferramenta;
-- perguntas que só ele responde;
-- próximo passo: "passe as regras de negócio com `/regras <texto ou arquivo>`". No plugin, os comandos são `/data-squad:regras` e `/data-squad:squad`.
+- o que as respostas dele mudaram e o que ainda falta responder;
+- que, nas tarefas médias e grandes, o squad mostra o plano com o custo estimado e espera o ok (`aprovar_plano` no `project.md`);
+- próximo passo: guarde a configuração (`git add .claude .squad .gitignore` e `git commit`) e "passe as regras de negócio com `/regras <texto ou arquivo>`". No plugin, os comandos são `/data-squad:regras` e `/data-squad:squad`.

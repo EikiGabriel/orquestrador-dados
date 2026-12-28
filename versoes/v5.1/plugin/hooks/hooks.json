@@ -30,6 +30,17 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_perguntas.py\"",
+            "timeout": 3600,
+            "statusMessage": "Pergunta aberta no painel do squad (lá dá para passar para cá)"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -54,7 +65,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|AskUserQuestion",
         "hooks": [
           {
             "type": "command",
@@ -72,6 +83,16 @@
             "type": "command",
             "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_telemetry.py\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_atividade.py\"",
+            "timeout": 5
           }
         ]
       }
@@ -119,7 +140,7 @@
           {
             "type": "command",
             "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_atividade.py\"",
-            "timeout": 5
+            "timeout": 10
           },
           {
             "type": "command",

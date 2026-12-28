@@ -171,8 +171,13 @@ def is_exempt(segment, exempt_prefixes):
     return False
 
 
+PAINEL_HUMANO = re.compile(r"/api/(pr|mensagem|resposta|retomada)\b|\.squad/painel/(perguntas|mensagens|entregues)")
+
+
 def check(command, rules):
     """Motivo do bloqueio ou None."""
+    if PAINEL_HUMANO.search(command):
+        return "Responder perguntas, mandar mensagem e criar PR pelo painel é só do humano."
     tools = rules.get("prod_execution_tools", [])
     markers = rules.get("protected_env_markers", [])
     exempt = rules.get("exempt_scripts", DEFAULT_EXEMPT)

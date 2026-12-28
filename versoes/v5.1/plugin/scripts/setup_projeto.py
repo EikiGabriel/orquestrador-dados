@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import stat
 import sys
 
@@ -119,7 +120,21 @@ def merge_settings(current, incoming):
         target = hooks.setdefault(event, [])
         known = {json.dumps(g, sort_keys=True) for g in target}
         target += [g for g in groups if json.dumps(g, sort_keys=True) not in known]
+    # no Windows o Python não lê nem escreve em UTF-8 por padrão, e os hooks falhariam com acento
+    merged.setdefault("env", {}).setdefault("PYTHONUTF8", "1")
     return merged
+
+
+def aviso_python3():
+    """Hooks e scripts do squad chamam `python3`, que nem todo Python do Windows instala."""
+    exe = shutil.which("python3")
+    if exe and subprocess.run([exe, "-c", ""], capture_output=True).returncode == 0:
+        return
+    print("\nATENÇÃO: o comando python3 não funciona neste computador, e o squad depende dele.")
+    if os.name == "nt":
+        print("Rode isto uma vez, no PowerShell:\n"
+              f'  Copy-Item "{sys.executable}" "{os.path.join(os.path.dirname(sys.executable), "python3.exe")}"\n'
+              "Depois feche e abra o terminal e confira com: python3 --version")
 
 
 def write_settings(proj, plan, incoming):
@@ -221,6 +236,7 @@ def run(proj, modo="plugin", force=False, atualizar_config=False, dry=False):
     init = "/squad-init" if modo == "projeto" else "/data-squad:squad-init"
     print(f"\nPróximos passos: revise .squad/project.md ({init} detecta a stack), "
           f"faça um commit e rode {cmd} <tarefa>.")
+    aviso_python3()
     return plan
 
 

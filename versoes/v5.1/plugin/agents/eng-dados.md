@@ -44,6 +44,12 @@ As mutações-padrão do contrato (+1 no valor, linha duplicada, linha removida)
 
 **Contrato de consumo:** nunca renomeie, remova nem mude tipo ou unidade de coluna que alguém fora do squad lê (BI, export, outro time). O plano diz se o humano aprovou; sem aprovação, **acrescente** a coluna nova (ex.: `valor_total_centavos`) e mantenha a antiga igual. Na dúvida, `PEDIDO DE MUDANÇA DE CONTRATO`.
 
+**Power BI em `.pbip`** (só quando o plano pede medida ou ajuste no modelo):
+- Medida nova vai no `.tmdl` da tabela (ou no `model.bim`), no estilo e na indentação do arquivo, com `///` explicando a regra em linguagem de negócio. Divisão com `DIVIDE`; medida em cima de medida, sem repetir cálculo.
+- Não mude `lineageTag` nem o que não está no plano. Não mexa em visual, `.pbix` ou credencial de conexão.
+- Coluna usada pelo modelo só muda com aprovação registrada; então ajuste o modelo na mesma entrega.
+- Rode `python3 .squad/bin/squad_powerbi.py verificar` (gate `bi.check`). Ele confere os nomes, não o cálculo: registre como ação humana "abrir o `.pbip` no Power BI Desktop, atualizar e conferir os valores", com o total esperado de cada medida nova, calculado em SQL.
+
 Ticket: `RESOLVIDO` (com prova) ou `CONTESTADO` (com evidência). Rode os gates `data.*` só em dev. Proibido: produção, DROP/TRUNCATE, DELETE sem WHERE, push.
 
 Grave `.squad/runs/<run>/03-dados-iter<N>.md` (até 60 linhas): STATUS, FEITO (até 5 linhas), `| gate | comando | exit | resultado |`, `| CA | arquivo:linha | teste |`, TICKETS, NÃO VERIFICADO e:

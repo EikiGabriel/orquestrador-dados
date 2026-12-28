@@ -139,3 +139,6 @@ Cada versão roda os mesmos cenários, com problemas plantados que os agentes n�
 - **A v5.1** ataca as falhas que o desafio do repasse mostrou, mas o ganho ainda é estimativa: falta rodar.
 
 Metodologia, métricas e como rodar: [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Análises: [v1 × v2](resultados/ANALISE-v1-vs-v2.md), [v4](resultados/ANALISE-v4.md) e [v1 × v4.1](resultados/RELATORIO-v1-vs-v4.1-recomendacoes-v5.md).
+
+## Licença
+[MIT](LICENSE): pode usar, modificar e distribuir, inclusive no trabalho, mantendo o aviso de autoria.

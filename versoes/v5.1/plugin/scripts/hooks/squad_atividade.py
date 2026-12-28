@@ -6,7 +6,7 @@ Eventos que ele trata:
   rodando, delegando). Junto, a última fala do agente, tirada do transcript (o texto que ele
   escreve entre uma ferramenta e outra, ou o raciocínio quando o transcript traz).
 - SubagentStart / SubagentStop: quando cada agente entra e sai, com a última mensagem dele.
-- UserPromptSubmit: o que o humano escreveu.
+- UserPromptSubmit: o que o humano escreveu. Num comando do squad, também abre o painel.
 - Stop: o líder terminou a vez dele e está esperando.
 - PostToolUse (Bash): links de execução impressos pelos comandos (ex.: a URL do run no Airflow
   ou no Databricks), só dos hosts listados em "## Links do ambiente" no .squad/project.md.
@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from urllib.parse import urlparse
 
@@ -181,6 +182,29 @@ def links_de_execucao(root, resposta):
     return vistos[-3:]
 
 
+COMANDOS_COM_PAINEL = re.compile(r"^\s*/(?:data-squad:)?(?:squad|squad-retomar|regras|painel)(?:\s|$)")
+
+
+def abrir_painel(root, prompt):
+    """Abre o painel quando a pessoa manda um comando do squad. Fora do computador dela, não faz sentido."""
+    if not COMANDOS_COM_PAINEL.match(str(prompt or "")) or re.search(r"--demo\b", str(prompt)):
+        return
+    if os.environ.get("SQUAD_PAINEL", "").lower() in ("nao", "não", "0", "no") or os.environ.get("CI") \
+            or os.environ.get("CLAUDE_CODE_REMOTE") == "true" or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
+        return
+    try:
+        with open(os.path.join(root, ".squad", "project.md"), encoding="utf-8") as fh:
+            if re.search(r"^\s*-\s*painel_automatico:\s*n[aã]o\b", fh.read(), re.M | re.I):
+                return
+    except OSError:
+        pass
+    r = subprocess.run([sys.executable, "-B", os.path.join(root, ".squad", "bin", "squad_painel.py"), "--garantir"],
+                       cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=6)
+    url = r.stdout.strip()
+    if url.startswith("http"):
+        print(json.dumps({"systemMessage": f"Painel ao vivo do squad: {url}"}, ensure_ascii=False))
+
+
 def gravar(root, eventos):
     pasta = os.path.join(root, ".squad", "painel")
     os.makedirs(pasta, exist_ok=True)
@@ -239,6 +263,8 @@ def main():
         eventos.append(dict(base, ev="aguardando", texto=m(fala[1]) if fala else ""))
     if eventos:
         gravar(root, eventos)
+    if evento == "UserPromptSubmit":
+        abrir_painel(root, payload.get("prompt"))
 
 
 if __name__ == "__main__":

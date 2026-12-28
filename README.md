@@ -69,13 +69,9 @@ Passe uma ata, um documento ou o texto direto. Ele pergunta o que estiver ambíg
 O squad cria um branch `squad/...`, trabalha nele e só para se precisar de uma decisão sua.
 
 ### 7. Acompanhe pelo painel
-Em outro terminal, na raiz do seu projeto:
+Ele abre sozinho no navegador quando você manda `/regras` ou `/squad`. Mostra o que cada agente está fazendo, os alertas, o gasto e um chat com o líder.
 
-```bash
-python3 .squad/bin/squad_painel.py
-```
-
-Abre `http://127.0.0.1:8765`, com o que cada agente está fazendo, os alertas, o gasto e um chat com o líder. Se o Claude Code estiver aberto no terminal, desmarque "retomar o líder parado" no chat, para não haver duas conversas ao mesmo tempo.
+Se fechar a página, `/painel` abre de novo. Se preferir que ele não abra sozinho, ponha `- painel_automatico: nao` no `.squad/project.md`.
 
 ### 8. Revise e aprove
 O resultado fica no branch, com um commit por iteração. O resumo está em `.squad/runs/<run>/99-final.md`. Se gostou:
@@ -102,7 +98,8 @@ Nada é enviado ao GitHub nem publicado em produção: isso é sempre com você.
 | `/perfilar <tabela ou arquivo>` | Mede a qualidade de um dado |
 | `/impacto <tabela>` | Mostra o que quebra se ela mudar |
 | `/documentar` | Gera ou atualiza a documentação |
-| `/finops` · `/qualidade` · `/painel` | Custos, histórico de qualidade e ajuda do painel |
+| `/painel` | Abre o painel ao vivo |
+| `/finops` · `/qualidade` | Custos e histórico de qualidade |
 
 **Se algo der errado**
 

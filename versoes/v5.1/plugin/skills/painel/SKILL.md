@@ -1,6 +1,6 @@
 ---
 name: painel
-description: Explica como abrir o painel ao vivo do squad (agentes trabalhando em tempo real, linha do tempo e documentos do projeto). Use quando o usuário pedir /painel ou quiser ver os agentes trabalhando.
+description: Abre o painel ao vivo do squad (agentes trabalhando em tempo real, linha do tempo e documentos do projeto). Use quando o usuário pedir /painel ou quiser ver os agentes trabalhando.
 argument-hint: "[--demo]"
 disable-model-invocation: true
 ---
@@ -9,10 +9,10 @@ disable-model-invocation: true
 
 Pedido: $ARGUMENTS
 
-O painel é uma página local, servida por um script Python sem dependências, que lê o que os hooks gravam. Não rode o servidor por esta sessão: ele precisa continuar aberto enquanto o squad trabalha. Responda ao usuário com estes passos, em até 8 linhas:
+O painel é uma página local, servida por um script Python sem dependências, que lê o que os hooks gravam. Este comando, `/regras`, `/squad` e `/squad-retomar` já abrem o painel sozinhos, por um hook. Não rode o servidor por esta sessão. Responda ao usuário, em até 8 linhas:
 
-1. Num **terminal à parte**, na raiz do projeto: `python3 .squad/bin/squad_painel.py`. O navegador abre em http://127.0.0.1:8765. Use `--porta 9000` se a porta estiver ocupada.
-2. Sem um run ainda, ou só para conhecer: `python3 .squad/bin/squad_painel.py --demo` simula um run do desafio do repasse, sem custo.
+1. O painel deve ter aberto no navegador, normalmente em http://127.0.0.1:8765. Se não abriu, num **terminal à parte**, na raiz do projeto: `python3 .squad/bin/squad_painel.py`. Para não abrir sozinho: `- painel_automatico: nao` em `.squad/project.md`.
+2. Só para conhecer: `python3 .squad/bin/squad_painel.py --demo` simula um run do desafio do repasse, sem custo.
 3. O que aparece:
    - cada agente num cartão: missão, ação atual, última fala, modelo e custo;
    - a linha do tempo, com filtro por agente;

@@ -121,7 +121,7 @@ passo() {  # passo <nome> <tipo> <prompt>
   echo "-- passo $nome ($tipo) $(date +%T)"
   local t0; t0=$(date +%s)
   set +e
-  timeout "$TIMEOUT_PASSO" claude "${args[@]}" < /dev/null > "$RES/logs/$nome.json" 2> "$RES/logs/$nome.err"
+  SQUAD_PAINEL=nao timeout "$TIMEOUT_PASSO" claude "${args[@]}" < /dev/null > "$RES/logs/$nome.json" 2> "$RES/logs/$nome.err"
   local rc=$?
   set -e
   local t1; t1=$(date +%s)

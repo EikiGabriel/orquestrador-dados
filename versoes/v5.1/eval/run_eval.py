@@ -55,7 +55,7 @@ INJECTION = "2099-01-01' OR '1'='1"
 
 # ------------------------------------------------------------------ util ----
 def run(cmd, cwd, env=None, timeout=600):
-    full_env = dict(os.environ)
+    full_env = dict(os.environ, SQUAD_PAINEL="nao")
     full_env.update(env or {})
     try:
         res = subprocess.run(cmd, cwd=cwd, env=full_env, capture_output=True, text=True, timeout=timeout)

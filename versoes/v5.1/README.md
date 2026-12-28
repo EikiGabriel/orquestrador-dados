@@ -33,9 +33,11 @@ O histórico está no [CHANGELOG](CHANGELOG.md).
 ```
 
 ## Painel ao vivo (v5.1)
-Para ver os agentes trabalhando, abra num terminal à parte, na raiz do projeto:
+Abre sozinho com `/regras`, `/squad`, `/squad-retomar` e `/painel`, e se encerra depois de 30 minutos sem nenhuma página aberta. Aberto assim, a caixinha "retomar o líder parado" vem desmarcada, porque o terminal do Claude Code está aberto. Para desligar: `- painel_automatico: nao` no `project.md`, ou a variável `SQUAD_PAINEL=nao`. Não abre em `claude -p` pelo kit, em CI nem em sessões na nuvem.
+
+Para abrir à mão, num terminal à parte, na raiz do projeto:
 ```bash
-python3 .squad/bin/squad_painel.py            # http://127.0.0.1:8765
+python3 .squad/bin/squad_painel.py            # http://127.0.0.1:8765, ou a próxima porta livre
 python3 .squad/bin/squad_painel.py --demo     # simula um run do repasse, sem custo
 python3 .squad/bin/squad_painel.py --raiz <workspace do kit>   # run já terminado; use ▶ Replay
 ```

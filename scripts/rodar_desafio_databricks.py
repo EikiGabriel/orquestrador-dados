@@ -105,7 +105,8 @@ def conferir_isolamento(pasta):
 
 
 def ambiente(host, perfil):
-    env = dict(os.environ, PYTHONUTF8="1", DATABRICKS_HOST=host, DATABRICKS_CONFIG_PROFILE=perfil)
+    env = dict(os.environ, PYTHONUTF8="1", SQUAD_PAINEL="nao",  # este script já abre o painel
+               DATABRICKS_HOST=host, DATABRICKS_CONFIG_PROFILE=perfil)
     env.pop("DATABRICKS_TOKEN", None)
     exe = shutil.which("python3")
     if not exe or subprocess.run([exe, "-c", ""], capture_output=True).returncode:

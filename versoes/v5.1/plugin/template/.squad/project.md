@@ -88,6 +88,10 @@ O painel também captura links de execução que os comandos imprimirem, mas só
 - Registro: `.squad/finops/custos.md` e `custos.jsonl` (via `squad_finops.py`)
 - Preços: `.squad/finops/precos.json` (vem com a tabela de lista da Anthropic e a data da conferência; ajuste ao seu contrato)
 
+## Painel
+- painel_automatico: sim
+- `nao` = o painel deixa de abrir sozinho com /regras, /squad e /squad-retomar
+
 ## Orçamento do squad (vale sempre, independente do finops)
 - orcamento_run_usd: 25
 - alerta_orcamento: 0.7

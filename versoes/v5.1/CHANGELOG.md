@@ -1,6 +1,7 @@
 # Histórico do Data Squad
 
 ## v5.1 (2026-12-25): painel ao vivo
+- **Painel automático (2026-12-28):** abre sozinho com `/regras`, `/squad`, `/squad-retomar` e `/painel`, um por projeto; `painel_automatico: nao` desliga.
 - **Novo hook `squad_atividade.py`** (PreToolUse em todas as ferramentas, SubagentStart/Stop, UserPromptSubmit, Stop). Ele registra:
   - o que cada agente faz agora: lendo, escrevendo, rodando, chamando outro agente (com o prompt);
   - a última fala dele, tirada do transcript (o do subagente fica em `subagents/agent-<id>.jsonl`);

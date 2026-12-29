@@ -51,6 +51,11 @@
             "type": "command",
             "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_telemetry.py\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/squad_lembrete.py\"",
+            "timeout": 5
           }
         ]
       },

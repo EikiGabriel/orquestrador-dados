@@ -5,6 +5,11 @@
   - `squad.py conferencia` roda os gates obrigatórios, confere se cada CA aponta para um teste que existe e se os arquivos mudados estavam no plano (bloco `squad:escopo`, agora obrigatório nos modos M e G). Reprovou, o run não fecha como aprovado, mesmo com o ok do revisor. O revisor deixa de repetir os gates;
   - `squad_powerbi.py` lê `.pbit` e `.pbix`. O modelo do `.pbix` precisa da biblioteca opcional `pbixray`; sem ela, a leitura é parcial. Checkpoints nunca commitam `.pbix`;
   - memória de erros do projeto, gravada pelos relatórios e lembrada pelo hook `squad_lembrete` quando um comando falha de um jeito parecido.
+- **Correções vindas da primeira tarefa completa (2026-12-28):**
+  - o gasto aparecia como US$ 0,00, e o limite de orçamento não valia, com versões de modelo mais novas que `precos.json`. Agora elas usam o preço da mesma família, com aviso; sem família conhecida, o total sai como INCOMPLETO;
+  - o painel mostrava o relatório de um subagente como se fosse fala do humano.
+  - a estimativa de custo aprende já na primeira tarefa do projeto (antes, só na segunda) e parte de um mínimo medido em tarefas pequenas;
+  - o lembrete da memória de erros também vê a falha escondida em comandos encadeados que terminam com exit 0.
 - **dbt (2026-12-28):** `squad_dbt.py` lê o projeto sem precisar do dbt instalado: `mapa`, `impacto` (modelos, testes, exposures e, com `.pbip`, as páginas do Power BI no fim da cadeia) e `verificar` (gate `dbt.check`). `consultar` roda um SELECT em dev pelo `dbt show`, trocando o nome do modelo por `ref()`. O `/squad-init` preenche os gates, o explorador usa a linhagem e o eng-dados segue o estilo do dbt.
 - **Configuração guiada, aprovação e entrega (2026-12-28):**
   - `/squad-init` pergunta ferramentas, consumidores, produção e links, com o que achou no repositório como recomendação;

@@ -110,6 +110,20 @@ class Aprovacao(Projeto):
 
 
 class Estimativa(Projeto):
+    def test_aprende_ja_na_primeira_tarefa(self):
+        # custos reais da 1ª tarefa pequena; a 2ª, no mesmo projeto, custou US$ 1,70 no total, com um conserto
+        antes = self.plano() and self.estado()["estimativa"]
+        self.assertLess(antes["min"], 1.53)
+        custos = {"eng-dados": 0.21, "revisor": 0.23, "seguranca": 0.16, "regras-negocio": 0.15, "testador-adversarial": 0.17, "documentador": 0.08}
+        with open(os.path.join(self.p, ".squad", "quality", "events.jsonl"), "a") as fh:
+            for ag, usd in custos.items():
+                fh.write(json.dumps({"event": "SubagentStop", "ts": "2020-01-01", "agent": ag, "agent_id": ag, "modelo": "claude-opus-5-6",
+                                     "tokens_out": int(usd / 20 * 1e6)}) + "\n")
+        self.plano()
+        e = self.estado()["estimativa"]
+        self.assertEqual(e["base"], "histórico deste projeto")
+        self.assertTrue(e["min"] < 1.70 < e["max"] < 5, e)
+
     def test_historico_do_projeto_substitui_o_benchmark(self):
         antes = self.plano() and self.estado()["estimativa"]
         self.assertEqual(antes["base"], "medições do benchmark")
@@ -123,6 +137,33 @@ class Estimativa(Projeto):
         e = self.estado()["estimativa"]
         self.assertEqual(e["base"], "histórico deste projeto")
         self.assertLess(e["max"], antes["max"])
+
+
+class Custo(Projeto):
+    def orcamento(self, modelo):
+        self.plano(SQUAD_APROVAR_PLANO="nao")
+        with open(os.path.join(self.p, ".squad", "quality", "events.jsonl"), "a") as fh:
+            fh.write(json.dumps({"event": "SubagentStop", "ts": self.estado()["criado_em"], "agent": "eng-dados", "agent_id": modelo,
+                                 "modelo": modelo, "tokens_out": 2_000_000}) + "\n")
+        r = subprocess.run([sys.executable, "-B", ".squad/bin/squad_finops.py", "orcamento", "--run", self.run_id], cwd=self.p,
+                           capture_output=True, text=True, env=self.env)
+        return r.returncode, r.stdout
+
+    def test_versao_nova_usa_o_preco_da_familia_e_estoura_o_orcamento(self):
+        rc, out = self.orcamento("claude-opus-9-9")
+        self.assertEqual(rc, 11, out)
+        self.assertIn("gasto=40.00", out)
+        self.assertIn("aproximado: claude-opus-9-9", out)
+
+    def test_versoes_da_tabela_sao_exatas(self):
+        rc, out = self.orcamento("claude-opus-5-6")
+        self.assertIn("gasto=40.00", out)
+        self.assertNotIn("aproximado", out)
+
+    def test_modelo_desconhecido_nao_vira_zero_calado(self):
+        self.assertIn("INCOMPLETO: falta o preço de modelo-x", self.orcamento("modelo-x")[1])
+        self.squad("final", "--run", self.run_id)
+        self.assertIn("INCOMPLETO", Path(self.dir, "99-final.md").read_text(encoding="utf-8"))
 
 
 class ComGates(Projeto):
@@ -302,6 +343,18 @@ trava: {}
         self.assertEqual(hook(erro), "")
         self.assertIn("deduplicar", hook(erro, "b"))
         self.assertEqual(hook("Exit code 1\nTraceback (most recent call last): KeyError: 'loja'", "c"), "")
+
+    def test_hook_ve_falha_escondida_em_comando_que_terminou_bem(self):
+        self.squad("erro", "registrar", "--sintoma", "soma_lojas difere do total_vendas", "--causa", "c", "--solucao", "deduplicar")
+
+        def hook(agente, cmd, saida):
+            return subprocess.run([sys.executable, "-B", ".claude/hooks/squad_lembrete.py"], cwd=self.p, capture_output=True, text=True,
+                                  input=json.dumps({"hook_event_name": "PostToolUse", "session_id": "s", "agent_id": agente, "tool_input": {"command": cmd},
+                                                    "tool_response": {"stdout": saida, "stderr": ""}}), env=dict(self.env, CLAUDE_PROJECT_DIR=self.p)).stdout
+        erro = "carga ok\nERRO: soma_lojas difere do total_vendas em 2 linhas\nfim"
+        self.assertIn("deduplicar", hook("a", "python3 testar.py; echo fim", erro))
+        self.assertEqual(hook("b", "cat .squad/runs/x/03-dados-iter1.md", erro), "")
+        self.assertEqual(hook("c", "ls", "soma_lojas.sql\ntests/total_vendas.sql\nleia.md"), "")
 
 
 class Final(Projeto):

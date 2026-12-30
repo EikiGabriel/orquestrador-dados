@@ -6,6 +6,7 @@
   - **aceite de risco:** o revisor classifica cada risco como `negocio` ou `tecnico`. Risco técnico, o squad assume e informa. Risco de negócio espera a resposta do humano (`PERGUNTAR_RISCO` e `squad.py decidir-risco`); sem ela, o run fecha como `NAO_APROVADO_RISCO_SEM_ACEITE`. Antes, o relatório listava como "aceitos" riscos que ninguém tinha aceitado;
   - o painel do exemplo do Databricks usava a versão 1 do formato de tabela, que não aparece na tela; agora usa a 2;
   - o kit desliga o limite de 10 minutos que o `claude -p` impõe a agentes em segundo plano (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`).
+- **Simulação do painel (2026-12-30):** `--demo` repete o run das multas no Databricks, com os valores, os tokens e os links reais: agente interrompido, duas iterações, dado adulterado barrado e gasto de US$ 13,82. A pergunta dos riscos foi acrescentada. Antes, simulava o desafio do repasse. O preparador do desafio Databricks continua tirando esse arquivo da pasta dos agentes, porque ele traz a solução.
 - **Conferência por script, `.pbix` e memória de erros (2026-12-28):**
   - `squad.py conferencia` roda os gates obrigatórios, confere se cada CA aponta para um teste que existe e se os arquivos mudados estavam no plano (bloco `squad:escopo`, agora obrigatório nos modos M e G). Reprovou, o run não fecha como aprovado, mesmo com o ok do revisor. O revisor deixa de repetir os gates;
   - `squad_powerbi.py` lê `.pbit` e `.pbix`. O modelo do `.pbix` precisa da biblioteca opcional `pbixray`; sem ela, a leitura é parcial. Checkpoints nunca commitam `.pbix`;

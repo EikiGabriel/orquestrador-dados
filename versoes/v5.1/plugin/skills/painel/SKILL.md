@@ -12,7 +12,7 @@ Pedido: $ARGUMENTS
 O painel é uma página local, servida por um script Python sem dependências, que lê o que os hooks gravam. Este comando, `/regras`, `/squad` e `/squad-retomar` já abrem o painel sozinhos, por um hook. Não rode o servidor por esta sessão. Responda ao usuário, em até 8 linhas:
 
 1. O painel deve ter aberto no navegador, normalmente em http://127.0.0.1:8765. Se não abriu, num **terminal à parte**, na raiz do projeto: `python3 .squad/bin/squad_painel.py`. Para não abrir sozinho: `- painel_automatico: nao` em `.squad/project.md`.
-2. Só para conhecer: `python3 .squad/bin/squad_painel.py --demo` simula um run do desafio do repasse, sem custo.
+2. Só para conhecer: `python3 .squad/bin/squad_painel.py --demo` repete um run gravado, sem custo.
 3. O que aparece:
    - cada agente num cartão: missão, ação atual, última fala, modelo e custo;
    - a linha do tempo, com filtro por agente;

@@ -5,7 +5,7 @@ Abre sozinho quando você manda /regras, /squad, /squad-retomar ou /painel no Cl
 (desligue com "- painel_automatico: nao" no project.md). Para abrir à mão, na raiz do projeto:
   python3 .squad/bin/squad_painel.py              abre http://127.0.0.1:8765
   python3 .squad/bin/squad_painel.py --porta 9000
-  python3 .squad/bin/squad_painel.py --demo       simula um run do desafio do repasse (sem squad, sem custo)
+  python3 .squad/bin/squad_painel.py --demo       repete um run gravado (sem squad, sem custo)
 
 O painel lê arquivos do projeto (.squad/ e docs/squad/) e só escuta em 127.0.0.1.
 O chat grava mensagens em .squad/painel/mensagens.jsonl (o hook squad_mensagens.py entrega).
@@ -665,7 +665,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--porta", type=int, help="padrão: 8765, ou a próxima livre")
     ap.add_argument("--raiz", help="raiz do projeto (padrão: a pasta que contém .squad/)")
-    ap.add_argument("--demo", action="store_true", help="simula um run do desafio do repasse num diretório temporário")
+    ap.add_argument("--demo", action="store_true", help="repete um run gravado, num diretório temporário")
     ap.add_argument("--velocidade", type=float, default=1.0, help="no --demo: 2 = duas vezes mais rápido")
     ap.add_argument("--sem-navegador", action="store_true")
     ap.add_argument("--garantir", action="store_true", help="abre o painel em segundo plano, se ainda não estiver aberto")

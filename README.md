@@ -129,7 +129,7 @@ Os agentes nunca enviam nada ao GitHub nem publicam em produção: isso é sempr
 **Atualizar:** rode `git pull` na pasta do Data Squad e repita o passo 3 com `--force` no final. As suas regras e o `project.md` são mantidos.
 
 ## Só quer conhecer?
-- **Ver o painel sem gastar nada:** na pasta do Data Squad, rode uma simulação.
+- **Ver o painel sem gastar nada:** na pasta do Data Squad, rode a simulação. Ela repete, em poucos minutos, um run de verdade no Databricks: as multas das transportadoras.
   ```bash
   python3 versoes/v5.1/plugin/scripts/bin/squad_painel.py --demo
   ```

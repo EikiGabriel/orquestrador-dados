@@ -69,11 +69,8 @@ def preparar(pasta, host):
                        encoding="utf-8", env=dict(os.environ, PYTHONUTF8="1"))
     if r.returncode:
         sys.exit("a instalação do squad falhou:\n" + r.stdout + r.stderr)
-    # o demo do painel traz a solução de outro exercício e não faz falta aqui
+    # o demo do painel repete um run deste mesmo desafio: os agentes veriam a solução
     os.remove(os.path.join(pasta, ".squad", "bin", "squad_painel_demo.py"))
-    for rel in (".squad/bin/squad_painel.py", ".claude/skills/painel/SKILL.md"):
-        p = os.path.join(pasta, rel)
-        gravar(p, ler(p).replace("um run do desafio do repasse", "um run de exemplo"))
 
     p = os.path.join(pasta, "project.exemplo.md")
     gravar(os.path.join(pasta, ".squad", "project.md"), ler(p).replace("<PREENCHER com o endereço do workspace>", host))

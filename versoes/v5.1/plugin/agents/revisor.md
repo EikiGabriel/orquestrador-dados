@@ -35,7 +35,12 @@ Entradas em `.squad/runs/<run>/`:
 
 **Rubrica 0–2, uma dimensão por vez, evidência antes da nota:** correcao, regras, seguranca, testes, escopo. Nota 0 = MUDANÇAS_SOLICITADAS.
 
-**Risco aceito** (algo que fica como está de propósito) só entra com **dono e prazo**: `riscos: R-1>dono>prazo>descrição`. Sem dono ou sem prazo, o run não fecha como aprovado (o `squad.py` barra).
+**Risco aceito** (algo que fica como está de propósito) só entra com **dono e prazo**: `riscos: R-1>dono>prazo>descrição>tipo`. Sem dono ou sem prazo, o run não fecha como aprovado (o `squad.py` barra).
+
+Você **não aceita** risco em nome do humano: só classifica, no fim da linha (`...>descrição>negocio` ou `>tecnico`).
+- **negocio** (o humano decide): muda ou cria regra, premissa ou trava depois da aprovação do plano; pode cobrar, pagar ou publicar valor errado; atrasa ou impede uma entrega combinada; envolve dado pessoal, segredo, terceiro ou produção; depende de resposta do negócio.
+- **tecnico** (o squad assume): só afeta desempenho, manutenção ou um cenário interno, com contorno escrito e sem mudar valor, prazo ou acesso.
+- Na dúvida: `negocio`. Escreva a descrição para quem não é técnico: o que pode acontecer, quando e quanto custa evitar.
 
 **Veredito:**
 - **BLOQUEADO:** falta decisão humana.
@@ -56,7 +61,7 @@ tickets: RT-1>eng-dados>ALTA>SEC-003; RT-2>eng-infra>MEDIA>REV-004
 contestados: 0
 reescrever_testes: nao
 categorias: <categorias dos achados abertos>
-riscos: <R-1>Financeiro (Marta)>2026-12-20>chargeback revertido depois do pagamento; ou "nenhum">
+riscos: <R-1>Financeiro (Marta)>2026-12-20>chargeback revertido depois do pagamento>negocio; ou "nenhum">
 processo: <ex.: desalinhamento/relato-divergente>
 cmds: ok=N falha=N nv=N
 -->

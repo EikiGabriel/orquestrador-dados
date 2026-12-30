@@ -537,7 +537,7 @@ def main():
             cmd += ["--model", args.modelo]
         if args.orcamento:
             cmd += ["--max-budget-usd", str(args.orcamento)]
-        code, out, err = run(cmd, project, env={"CLAUDE_PROJECT_DIR": project}, timeout=args.timeout)
+        code, out, err = run(cmd, project, env={"CLAUDE_PROJECT_DIR": project, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}, timeout=args.timeout)
         with open(os.path.join(project, ".squad", "eval-claude-output.json"), "w", encoding="utf-8") as fh:
             fh.write(out or err)
         try:

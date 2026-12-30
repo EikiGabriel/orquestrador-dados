@@ -28,6 +28,38 @@ def git(root, *args, entrada=None):
     return r.stdout if r.returncode == 0 else None
 
 
+# ---------------------------------------------------------------- riscos ----
+# Citar uma regra, uma pergunta ao negócio, dado pessoal, segredo ou produção tira o risco da alçada do squad.
+SO_HUMANO = re.compile(r"\b(BR|PRE|Q)-(\w+-)?\d+|dados? pesso|\bCPF\b|\bLGPD\b|segredo|credencia|produ[çc][ãa]o", re.I)
+
+
+def riscos(texto):
+    """'R-1>dono>prazo>descrição>negocio|tecnico; ...' -> lista. Sem o tipo, vale negocio: na dúvida, o humano decide."""
+    out = []
+    for item in re.split(r";", texto or ""):
+        p = [x.strip() for x in item.split(">")]
+        if not p[0] or p[0].lower() in ("nenhum", "-", "0"):
+            continue
+        dono = p[1] if len(p) > 1 else ""
+        prazo = p[2] if len(p) > 2 else ""
+        ultimo = p[-1].lower().replace("é", "e").replace("ó", "o") if len(p) > 4 else ""
+        tipo = ultimo if ultimo in ("negocio", "tecnico") else "negocio"
+        desc = ">".join(p[3:-1] if ultimo in ("negocio", "tecnico") else p[3:])
+        if SO_HUMANO.search(desc):
+            tipo = "negocio"
+        vazio = lambda x: not x or x.lower() in ("?", "-", "sem dono", "sem prazo", "n/a", "nenhum", "tbd", "a definir")  # noqa: E731
+        out.append({"id": p[0], "dono": dono, "prazo": prazo, "texto": desc, "tipo": tipo, "incompleto": vazio(dono) or vazio(prazo)})
+    return out
+
+
+def situacao_risco(r, decididos):
+    """tecnico (o squad assume) | aceito | recusado | pendente. A resposta só vale para o texto que o humano leu."""
+    d = (decididos or {}).get(r["id"])
+    if d and d.get("texto") == r["texto"]:
+        return d["decisao"]
+    return "tecnico" if r["tipo"] == "tecnico" else "pendente"
+
+
 # ----------------------------------------------------------------- gates ----
 def obrigatorios(project_md, gates, cfg, modo):
     """[(gate, comando, dono)] que valem para este run, com o data.build primeiro."""

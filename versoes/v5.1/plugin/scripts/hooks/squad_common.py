@@ -136,12 +136,15 @@ def final_report_text(payload):
     return "\n".join(parts + last)
 
 
-def transcript_usage(path):
-    """Soma o uso de tokens de um transcript, deduplicando por id de mensagem."""
+def transcript_usage(path, desde="", ate=""):
+    """Soma o uso de tokens de um transcript, deduplicando por id de mensagem. `desde` e `ate` (UTC) recortam um período."""
     per_msg, models = {}, {}
     for idx, entry in enumerate(_iter_transcript(path) or []):
         msg = _assistant_message(entry)
         if not msg or not msg.get("usage"):
+            continue
+        ts = str(entry.get("timestamp") or "")[:19]
+        if (desde and ts < desde[:19]) or (ate and ts > ate[:19]):
             continue
         usage = msg["usage"]
         key = msg.get("id") or f"_{idx}"

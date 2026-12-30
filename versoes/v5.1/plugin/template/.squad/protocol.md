@@ -85,7 +85,8 @@ Renomear, remover ou mudar tipo ou unidade de coluna lida fora do squad exige pe
 
 ## 4c. Viu, vira ticket. Risco aceito tem dono e prazo
 - Achado fora do escopo vira `VISTO: arquivo:linha → dono sugerido` e termina em ticket, backlog com dono ou dispensa com motivo. Nunca "fica para a segurança".
-- Risco aceito: `riscos: R-1>dono>prazo>descrição` no resumo da revisão. Sem dono ou sem prazo, `fim-iteracao` pergunta ao humano e `final` não fecha como aprovado.
+- Risco: `riscos: R-1>dono>prazo>descrição>negocio|tecnico` no resumo da revisão. Sem dono ou sem prazo, `fim-iteracao` pergunta ao humano e `final` não fecha como aprovado.
+- Quem aceita: `tecnico`, o squad assume e informa. `negocio` (regra, dinheiro, prazo combinado, dado pessoal, segredo, terceiro, produção), **só o humano**, por `squad.py decidir-risco`. Sem a resposta, `final` fecha como `NAO_APROVADO_RISCO_SEM_ACEITE`. Sem tipo, vale `negocio`.
 
 ## 5. Relatórios
 Cada agente grava `.squad/runs/<run>/<NN>-<etapa>-iter<N>.md` terminando com:

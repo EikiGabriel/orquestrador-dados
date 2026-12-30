@@ -174,12 +174,19 @@ def tickets(texto):
     return r.get("veredito", ""), out, r.get("riscos", "")
 
 
+def lista_riscos(texto, est):
+    import squad_conferencia as C
+    return [{**{k: mascarar(r[k]) for k in ("id", "dono", "prazo", "texto")}, "situacao": C.situacao_risco(r, est.get("riscos_decididos"))}
+            for r in C.riscos(texto)]
+
+
 def custo(run):
     try:
         import squad_finops as F
         F.ROOT, F.FDIR = ROOT, os.path.join(ROOT, ".squad", "finops")
         s = F.summarize(run)
-        return {"total": s["total"], "moeda": s["moeda"], "por_agente": s["por_agente"], "completo": s["completo"]}
+        return {"total": s["total"], "moeda": s["moeda"], "por_agente": s["por_agente"], "completo": s["completo"],
+                "partes": s["partes"], "sem_registro": s["sem_registro"]}
     except BaseException:  # summarize chama sys.exit quando o run não existe
         return None
 
@@ -209,7 +216,7 @@ def estado_run(rid):
             "tem_branch": bool((est.get("git") or {}).get("ativo")), "pr": est.get("pr"),
             "ca": linhas_com(brief, r"\bCA-\d+"), "perguntas": linhas_com(brief, r"\bQ-\d+|PENDENTE|PERGUNTA"),
             "premissas": linhas_com(brief, r"PREMISSA|\bP-\d+\b", 8),
-            "veredito": veredito, "tickets": tks, "riscos": mascarar(riscos), "custo": custo(rid)}
+            "veredito": veredito, "tickets": tks, "riscos": mascarar(riscos), "riscos_lista": lista_riscos(riscos, est), "custo": custo(rid)}
 
 
 def eventos(rid, pos):

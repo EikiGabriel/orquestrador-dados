@@ -118,6 +118,7 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 | `NOVA_ITERACAO` | Passo 3 com N+1. Só os donos listados, com os tickets, as linhas `JA_ACONTECEU` e o modelo impressos |
 | `PERGUNTAR_ESCOPO` | Como no Passo 4 |
 | `PERGUNTAR_HUMANO` | Leia só a seção de decisões ou riscos e pergunte com AskUserQuestion |
+| `PERGUNTAR_RISCO` | Pergunte cada risco com AskUserQuestion, em linguagem simples: o que pode acontecer, quando, e a opção recomendada (aceitar ou corrigir agora). Registre com `squad.py decidir-risco` e rode `fim-iteracao` de novo. Recusado vira ticket ALTA: diga quem corrige com `--dono`. Nunca responda por ele; sem AskUserQuestion, pare e pergunte em texto |
 | `ESCALAR_LIMITE` / `ESCALAR_ORCAMENTO` | Mostre os tickets abertos e pergunte com AskUserQuestion. Não abra iteração sozinho |
 | `SEM_REVISAO` | Peça ao revisor o bloco `squad:resumo` |
 
@@ -128,13 +129,13 @@ Prompt de cada um: run, iteração, modo e "seus itens estão em 02-plano.md". E
 ## Passo 7: encerramento
 1. M/G aprovado: `documentador` uma vez, só com o que mudou. No P não há documentador: o resumo final basta.
 2. Grave `98-acoes-humanas.md`: uma linha por ação que só o humano pode fazer, com o comando pronto e a ordem. Nenhuma: `- Nada.`
-3. `python3 .squad/bin/squad.py final --run <run>`. Ele grava o `99-final.md`, que a pessoa lê no painel (**Revisar entrega**) e que vira o texto do PR. Risco aceito sem dono ou prazo impede fechar como aprovado.
+3. `python3 .squad/bin/squad.py final --run <run>`. Ele grava o `99-final.md`, que a pessoa lê no painel (**Revisar entrega**) e que vira o texto do PR. Risco sem dono ou prazo, ou de negócio sem o aceite do humano, impede fechar como aprovado.
 4. Responda ao usuário em até 12 linhas:
    - entrega e veredito;
    - backlog com dono;
-   - riscos com dono e prazo;
+   - riscos com dono e prazo, separando os que ele aceitou dos técnicos que o squad assumiu;
    - **ações humanas** com o comando pronto;
-   - custo e modelos;
+   - custo total e modelos. Se houve agente que não terminou, diga quanto ele custou;
    - que o PR sai pelo botão **Revisar entrega** do painel (`/painel` abre). Você não faz push nem PR.
 
 ## Retomar

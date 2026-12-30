@@ -9,7 +9,7 @@ O histórico está no [CHANGELOG](CHANGELOG.md).
   - modos de falha no plano;
   - conferência do contrato e entrega não vazia antes das auditorias;
   - ingestão de regras "curiosa";
-  - risco aceito só com dono e prazo;
+  - risco só com dono e prazo, e risco de negócio só com o seu aceite;
   - menos chamadas de testador, orquestração e documentador.
 
 ```
@@ -241,7 +241,7 @@ A versão sem correção tira 12%; uma solução de referência tira 100% nos it
   - variáveis simples (`T=terraform; $T apply`) são expandidas;
   - o corpo de um heredoc gravado em arquivo é ignorado, mas um heredoc entregue a um shell é analisado;
   - o comando é bloqueado quando roda uma ferramenta de dados/infra **e** cita `prod`, `prd`, `production` ou `producao` como palavra inteira.
-- O custo medido cobre só os subagentes; a sessão do líder não passa pelo `SubagentStop`.
+- O gasto do run soma os agentes, os que foram interrompidos e a conversa do líder. Ficam fora a etapa `/regras`, que acontece antes do run, e a última mensagem do líder.
 - Sem ferramentas instaladas (terraform, checkov…), a verificação vira NÃO VERIFICADO.
 
 ## Estrutura

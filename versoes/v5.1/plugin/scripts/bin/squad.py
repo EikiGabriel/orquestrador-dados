@@ -53,6 +53,9 @@ except ImportError:  # pragma: no cover
         squad_segredos = None
 
 
+L_AGENTES = F.SQUAD_AGENTS - {"lider", "revisor"}
+
+
 def sem_segredos(texto):
     """Saída de gate vai para relatório versionado: mascara segredos e CPF/e-mail antes."""
     if squad_segredos:
@@ -746,18 +749,29 @@ def mutacoes_padrao(run):
     return muts
 
 
-def riscos(texto):
-    """'R-1>dono>prazo>descrição; ...' -> lista; incompleto = sem dono ou sem prazo."""
-    out = []
-    for item in re.split(r";", texto or ""):
-        p = [x.strip() for x in item.split(">")]
-        if not p[0] or p[0].lower() in ("nenhum", "-", "0"):
-            continue
-        dono = p[1] if len(p) > 1 else ""
-        prazo = p[2] if len(p) > 2 else ""
-        vazio = lambda x: not x or x.lower() in ("?", "-", "sem dono", "sem prazo", "n/a", "nenhum", "tbd", "a definir")  # noqa: E731
-        out.append({"id": p[0], "dono": dono, "prazo": prazo, "incompleto": vazio(dono) or vazio(prazo)})
-    return out
+riscos = C.riscos
+
+
+def risco_trava():
+    """No kit de benchmark (SQUAD_APROVAR_PLANO=nao) não há humano para responder: os riscos só ficam listados como sem aceite."""
+    return (os.environ.get("SQUAD_APROVAR_PLANO") or "").lower().replace("ã", "a") != "nao"
+
+
+def cmd_decidir_risco(a):
+    est = L.read_estado(a.run) or {}
+    rev = resumo(os.path.join(run_dir(a.run), f"05-revisao-iter{est.get('iter') or 1}.md")) or {}
+    rs = {r["id"]: r for r in riscos(rev.get("riscos"))}
+    faltam = [i for i in a.id if i not in rs]
+    if faltam:
+        sys.exit(f"risco não está na última revisão: {', '.join(faltam)}. Existem: {', '.join(rs) or 'nenhum'}")
+    decididos = dict(est.get("riscos_decididos") or {})
+    for i in a.id:
+        dono = a.dono or rs[i]["dono"]
+        if a.decisao == "recusado" and dono not in L_AGENTES:
+            sys.exit(f"{i}: '{dono}' não é agente do squad. Diga quem corrige: --dono eng-dados")
+        decididos[i] = {"decisao": a.decisao, "motivo": a.motivo, "texto": rs[i]["texto"], "corrige": dono, "ts": L.now()}
+    set_estado(a.run, riscos_decididos=decididos)
+    print(f"RISCO {a.decisao.upper()} pelo humano: {', '.join(a.id)}. PROXIMO: rode fim-iteracao de novo")
 
 
 # ----------------------------------------------------------- adversarial ----
@@ -1080,8 +1094,16 @@ def cmd_fim_iteracao(a):
             altos = [{"id": f["id"], "dono": f["dono"], "sev": "alta", "origem": f["texto"]} for f in c["falhas"]]
     rs = riscos(rev.get("riscos"))
     sem_dono = [r["id"] for r in rs if r["incompleto"]]
+    decididos = (L.read_estado(a.run) or {}).get("riscos_decididos")
+    situacao = {r["id"]: C.situacao_risco(r, decididos) for r in rs}
+    pendentes = [r for r in rs if situacao[r["id"]] == "pendente"] if risco_trava() else []
     if rs:
-        print("RISCOS ACEITOS: " + ", ".join(f"{r['id']} (dono {r['dono'] or '?'}, prazo {r['prazo'] or '?'})" for r in rs))
+        print("RISCOS: " + ", ".join(f"{r['id']} {situacao[r['id']]} (dono {r['dono'] or '?'}, prazo {r['prazo'] or '?'})" for r in rs))
+    recusados = [r for r in rs if situacao[r["id"]] == "recusado"]
+    if recusados and not veredito.startswith("BLOQUEADO"):
+        veredito = "RISCO_RECUSADO"
+        altos = altos + [{"id": r["id"], "dono": decididos[r["id"]]["corrige"], "sev": "alta",
+                          "origem": f"risco recusado pelo humano: {r['texto']} ({decididos[r['id']]['motivo']})"} for r in recusados]
     if veredito.startswith("BLOQUEADO"):
         print("PROXIMO: PERGUNTAR_HUMANO (decisões listadas em " + os.path.relpath(rev_path, ROOT) + ")")
     elif fora and not altos:
@@ -1089,6 +1111,11 @@ def cmd_fim_iteracao(a):
               "Não aceitou: o dono desfaz.")
     elif veredito.startswith("APROVADO") and sem_dono:
         print(f"PROXIMO: PERGUNTAR_HUMANO: risco aceito sem dono ou prazo ({', '.join(sem_dono)}); sem isso o run não fecha como aprovado")
+    elif pendentes and not altos:
+        print("PROXIMO: PERGUNTAR_RISCO: só o humano aceita estes riscos (regra de negócio, dinheiro, dado pessoal, terceiro ou produção):")
+        for r in pendentes:
+            print(f"  {r['id']}: {r['texto']} (dono {r['dono']}, prazo {r['prazo']})")
+        print(f"  Registre a resposta: squad.py decidir-risco --run {a.run} --id <R-n> --decisao aceito|recusado --motivo \"<palavras dele>\"")
     elif veredito.startswith("APROVADO"):
         print("PROXIMO: ENCERRAR (Passo 7)")
     elif not altos:
@@ -1190,9 +1217,15 @@ def escrever_final(run, est, veredito, rev, custo_txt):
         md += ["", f"- Critérios de aceite com verificação: {c['ca'][0]} de {c['ca'][1]}"]
         md += [f"- **FALHA** {f['texto']} (dono: {f['dono']})" for f in c["falhas"]] + [f"- Fora do plano, sem aceite: `{f}`" for f in fora or []]
         md += [f"- Fora do plano, aceito por você: `{f}` ({m})" for f, m in (est.get("escopo_aceito") or {}).items()] + [f"- Não verificado: {x}" for x in c["nv"]]
-    rs = riscos(rev.get("riscos"))
-    textos = {p[0].strip(): p[3].strip() for p in (x.split(">") for x in (rev.get("riscos") or "").split(";")) if len(p) > 3}
-    md += ["", "## Riscos aceitos"] + ([f"- **{r['id']}** {textos.get(r['id'], '')} (dono: {r['dono'] or '?'}, prazo: {r['prazo'] or '?'})" for r in rs] or ["- nenhum"])
+    rs, decididos = riscos(rev.get("riscos")), est.get("riscos_decididos") or {}
+    titulos = (("pendente", "Riscos esperando a sua decisão (ninguém aceitou)"), ("recusado", "Riscos que você recusou e continuam abertos"),
+               ("aceito", "Riscos aceitos por você"), ("tecnico", "Riscos técnicos assumidos pelo squad"))
+    for sit, titulo in titulos:
+        linhas = [f"- **{r['id']}** {r['texto']} (dono: {r['dono'] or '?'}, prazo: {r['prazo'] or '?'})"
+                  + (f". Você disse: {decididos[r['id']]['motivo']}" if sit in ("aceito", "recusado") else "")
+                  for r in rs if C.situacao_risco(r, decididos) == sit]
+        md += ["", f"## {titulo}"] + linhas if linhas else []
+    md += [] if rs else ["", "## Riscos", "- nenhum"]
     altos, resto = [], []
     for t in tickets(rev.get("tickets")):
         (altos if t["sev"] in ("alta", "critica") else resto).append(f"- **{t['id']}** [{t['sev'].upper()}] {t['origem']} (dono: {t['dono']})")
@@ -1213,6 +1246,9 @@ def cmd_final(a):
     sem_dono = [r["id"] for r in rs if r["incompleto"]]
     if veredito.startswith("APROVADO") and sem_dono:
         veredito = "NAO_APROVADO_RISCO_SEM_DONO"
+    situacao = {r["id"]: C.situacao_risco(r, est.get("riscos_decididos")) for r in rs}
+    if veredito.startswith("APROVADO") and risco_trava() and {"pendente", "recusado"} & set(situacao.values()):
+        veredito = "NAO_APROVADO_RISCO_SEM_ACEITE"
     recolher_erros(a.run, it)
     if veredito.startswith("APROVADO"):
         c = conferencia_atual(a.run, it)
@@ -1221,12 +1257,13 @@ def cmd_final(a):
         est = L.read_estado(a.run) or est
     ledger_add(a.run, it, "final", "lider", veredito, modo=est.get("modo"))
     novos = promover_checklists()
+    F.registrar_pendentes(a.run)
     s = F.summarize(a.run)
     has = bool(s["por_agente"])
     F.append({"ts": F.now(), "item": f"execução do squad (run {a.run})", "tipo": "real",
               "valor": s["total"] if has and s["completo"] else None, "moeda": s["moeda"], "periodo": "execucao",
               "metrica": "; ".join(f"{x['agente']}({x['modelo']})={x['custo']}" for x in s["por_agente"])[:800],
-              "fonte": "telemetria dos hooks (SubagentStop) × precos.json", "premissas": "só subagentes", "run": a.run})
+              "fonte": "telemetria dos hooks e transcripts × precos.json", "premissas": F.ressalva(s).strip(), "run": a.run})
     try:
         import squad_report
         rep = squad_report.build_report(L.effective_rows(L.read_raw()), F.read_jsonl(sq("quality", "events.jsonl")))
@@ -1235,7 +1272,7 @@ def cmd_final(a):
     except Exception as exc:  # o scorecard nunca deve impedir o encerramento
         print(f"AVISO: scorecard não gerado ({exc})")
     set_estado(a.run, passo=8, status="concluido", resultado=veredito)
-    escrever_final(a.run, est, veredito, rev, f"gasto dos agentes: US$ {s['total']:.2f}{F.ressalva(s)}")
+    escrever_final(a.run, est, veredito, rev, f"gasto: US$ {s['total']:.2f}{F.ressalva(s)}" + (f" = {F.detalhe(s)}" if s["total"] else ""))
     code, gmsg = G.checkpoint(a.run, it, "final")  # por último: o commit leva ledger, checklists, custos e scorecard
     modelos = Counter(f"{m['agente']}={m['modelo']}" for m in est.get("modelos", []))
     orc_estado, orc_msg = orcamento(a.run)
@@ -1245,7 +1282,7 @@ def cmd_final(a):
     if backlog:
         print("BACKLOG: " + ", ".join(f"{t['id']} [{t['sev'].upper()}]" for t in backlog))
     if rs:
-        print("RISCOS ACEITOS: " + ", ".join(f"{r['id']}>{r['dono'] or '?'}>{r['prazo'] or '?'}" for r in rs)
+        print("RISCOS: " + ", ".join(f"{r['id']}>{situacao[r['id']]}>{r['dono'] or '?'}>{r['prazo'] or '?'}" for r in rs)
               + (f" | SEM DONO/PRAZO: {', '.join(sem_dono)}" if sem_dono else ""))
     print(f"GIT: {gmsg}")
     print(f"CUSTO (subagentes): {orc_msg}")
@@ -1309,6 +1346,13 @@ def main():
     s.add_argument("--arquivo", action="append", required=True)
     s.add_argument("--motivo", required=True)
     s.set_defaults(func=cmd_aceitar_escopo)
+    s = sub.add_parser("decidir-risco", help="registra a resposta do humano a um risco")
+    s.add_argument("--run", required=True)
+    s.add_argument("--id", action="append", required=True)
+    s.add_argument("--decisao", choices=["aceito", "recusado"], required=True)
+    s.add_argument("--motivo", required=True)
+    s.add_argument("--dono", help="agente que corrige um risco recusado")
+    s.set_defaults(func=cmd_decidir_risco)
     s = sub.add_parser("erro", help="memória de erros: buscar <mensagem> | listar | registrar")
     s.add_argument("acao", choices=["buscar", "listar", "registrar"])
     s.add_argument("texto", nargs="?")

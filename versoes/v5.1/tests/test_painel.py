@@ -224,5 +224,28 @@ echo https://github.com/dono/repo/pull/42
         self.assertFalse(self.post("/api/pr", {"run": run})[1]["ok"])
 
 
+
+class Demo(unittest.TestCase):
+    def test_simulacao_fecha_com_o_gasto_do_run(self):
+        codigo = """
+import json, shutil, sys, time
+sys.path[:0] = [sys.argv[1] + "/bin", sys.argv[1] + "/hooks"]
+import squad_painel as P, squad_painel_demo as D
+time.sleep = lambda s: None
+D.perguntar = lambda *a: None
+P.ROOT = D.preparar()
+D.rodar(P.ROOT)
+s = P.estado_run(D.RUN)
+print(json.dumps([s["custo"], s["resultado"], [r["situacao"] for r in s["riscos_lista"]], s["tem_branch"]]))
+shutil.rmtree(P.ROOT, ignore_errors=True)
+"""
+        r = subprocess.run([sys.executable, "-B", "-c", codigo, str(V / "plugin/scripts")], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        custo, resultado, riscos, branch = json.loads(r.stdout)
+        self.assertEqual({k: round(v, 2) for k, v in custo["partes"].items()}, {"agentes": 9.01, "interrompidos": 1.59, "lider": 3.22})
+        self.assertEqual((round(custo["total"], 2), custo["completo"], resultado, branch), (13.82, True, "APROVADO", True))
+        self.assertEqual(riscos, ["aceito", "aceito", "tecnico", "aceito"])
+
+
 if __name__ == "__main__":
     unittest.main()

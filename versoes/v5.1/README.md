@@ -38,7 +38,7 @@ Abre sozinho com `/regras`, `/squad`, `/squad-retomar` e `/painel`, e se encerra
 Para abrir à mão, num terminal à parte, na raiz do projeto:
 ```bash
 python3 .squad/bin/squad_painel.py            # http://127.0.0.1:8765, ou a próxima porta livre
-python3 .squad/bin/squad_painel.py --demo     # simula um run do repasse, sem custo
+python3 .squad/bin/squad_painel.py --demo     # repete o run das multas no Databricks, sem custo
 python3 .squad/bin/squad_painel.py --raiz <workspace do kit>   # run já terminado; use ▶ Replay
 ```
 - **Sala do squad:** um cartão por agente, agrupados em Comando, Entender, Construir, Auditar e Fechar. Cada cartão mostra a missão que o líder passou, o que o agente está fazendo agora (lendo, escrevendo, rodando, chamando outro), a última fala dele, o modelo e o custo. Uma linha animada mostra quem chamou quem.

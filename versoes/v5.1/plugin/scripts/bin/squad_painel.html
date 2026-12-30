@@ -543,9 +543,8 @@ function desenharResumo(){
   if (r.veredito && !/^APROVADO$/.test(r.veredito)) al.push(`🧾 Veredito do revisor: <b>${esc(r.veredito)}</b>`);
   const cu = r.custo || {}, orc = parseFloat(String(INFO.projeto?.orcamento||"").replace(",", ".")) || 0, pa = cu.por_agente || [];
   if (orc && cu.total >= 0.8*orc) al.push(`💸 Gasto em <b>${Math.round(100*cu.total/orc)}%</b> do orçamento (US$ ${brl(cu.total)} de US$ ${brl(orc)})`);
-  if (r.riscos && r.riscos !== "nenhum") for (const rk of r.riscos.split(";").map(x=>x.trim()).filter(Boolean)){
-    const [id, dono, prazo, ...txt] = rk.split(">");
-    al.push(txt.length ? `🤝 Risco aceito <b>${esc(id)}</b>: ${esc(txt.join(">"))} <span class="vazio" style="font-style:normal">(dono: ${esc(dono)}, prazo ${esc(prazo)})</span>` : `🤝 Risco aceito: ${esc(rk)}`); }
+  for (const k of (r.riscos_lista||[])) al.push(`${RISCO[k.situacao]||esc(k.situacao)} <b>${esc(k.id)}</b>: ${esc(k.texto)} <span class="vazio" style="font-style:normal">(dono: ${esc(k.dono)}, prazo ${esc(k.prazo)})</span>`);
+  if (cu.sem_registro && cu.sem_registro.length) al.push(`💸 Gasto incompleto: sem registro de <b>${esc(cu.sem_registro.join(", "))}</b>, que não terminou`);
   $("#impAlertas").innerHTML = al.length
     ? `<div class="importa alerta"><h3>Alertas (${al.length})</h3><ul>${al.map(x=>`<li>${x}</li>`).join("")}</ul></div>`
     : `<div class="importa tudo-ok"><h3>✓ Nenhum alerta</h3><div class="vazio">Nada falhou nem foi marcado como crítico até agora.</div></div>`;
@@ -559,7 +558,7 @@ function desenharResumo(){
       ${orc?`<div class="barra"><i style="width:${pct}%;background:${cor}"></i></div>`:""}
       <div class="vazio" style="margin-top:6px;font-style:normal;font-size:12px">${fmtTok(cache)} relidos do cache · ${fmtTok(out)} escritos</div>
       ${top.length?`<div style="margin-top:8px">${top.map(([k,v]) => `<div class="gasto-ag"><span class="mini" style="background:${AG[k]?.cor||"#888"}">${ico(k,13)}</span><span class="nm">${esc(AG[k]?.nome||k)}</span><span class="vl"><b>US$ ${brl(v)}</b><small>${fmtTok(TOK[k]||0)} tokens</small></span></div>`).join("")}</div>`:""}
-      <div class="vazio" style="margin-top:6px;font-size:11.5px">Conta os agentes que já terminaram. A conversa do líder não entra.</div></div>`;
+      <div class="vazio" style="margin-top:6px;font-size:11.5px">Líder: US$ ${brl((cu.partes||{}).lider||0)}${(cu.partes||{}).interrompidos ? ` · rodando ou interrompidos: US$ ${brl(cu.partes.interrompidos)}` : ""}.</div></div>`;
   } else $("#impGasto").innerHTML = "";
   // 3. critérios de aceite
   $("#impCA").innerHTML = li((r.ca||[]).map(linkar), "aparecem quando o brief ficar pronto");
@@ -619,6 +618,7 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", e => { if (e.key==="Escape") fecharDocs(); });
 
 /* ---------- missão / run ---------- */
+const RISCO = {pendente:"✋ Risco esperando a sua decisão", recusado:"⛔ Risco recusado", aceito:"🤝 Risco aceito por você", tecnico:"🔧 Risco técnico, assumido pelo squad"};
 function li(arr, vazio){ return arr && arr.length ? arr.map(x => `<li>${x}</li>`).join("") : `<li class="vazio">${vazio}</li>`; }
 async function carregarRun(){
   if (!RUN) return;
@@ -627,7 +627,7 @@ async function carregarRun(){
   $("#lsCA").innerHTML = li(r.ca.map(linkar), "aparecem quando o brief ficar pronto");
   $("#lsPerg").innerHTML = li(r.perguntas.concat(r.premissas).map(linkar), "nenhuma pergunta registrada ainda");
   $("#lsTk").innerHTML = li(r.tickets.map(t => `<span class="sev ${esc(t.sev)}">${esc(t.sev)}</span><b>${esc(t.id)}</b> → ${esc(t.dono)} <span class="vazio">${esc(t.origem)}</span>`), r.veredito ? "sem tickets" : "sem revisão ainda")
-    + (r.riscos && r.riscos !== "nenhum" ? `<li><b>Riscos aceitos:</b> ${esc(r.riscos)}</li>` : "");
+    + (r.riscos_lista||[]).map(k => `<li>${RISCO[k.situacao]||""} <b>${esc(k.id)}</b> ${esc(k.texto)}</li>`).join("");
   $("#lsRel").innerHTML = li(r.relatorios.map(x => `<a class="doc" data-doc=".squad/runs/${esc(RUN)}/${esc(x.arquivo)}">${esc(x.arquivo.replace(/\.md$/,""))}</a> <span class="vazio">${esc(x.status)}${x.achados?" · "+esc(x.achados):""}</span>`), "nenhum relatório ainda");
   montarEtapas(r.etapas || []);
   const e = r.estado || {};

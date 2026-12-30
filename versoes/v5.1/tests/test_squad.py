@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -28,7 +29,7 @@ REV = """VEREDITO
 veredito: APROVADO
 abertos: C=0 A=0 M=1 B=0
 tickets: RT-1>eng-dados>MEDIA>REV-2
-riscos: R-1>Marta>2027-01-10>chargeback tardio
+riscos: R-1>Marta>2027-01-10>chargeback tardio>tecnico
 -->"""
 
 
@@ -166,6 +167,61 @@ class Custo(Projeto):
         self.assertIn("INCOMPLETO", Path(self.dir, "99-final.md").read_text(encoding="utf-8"))
 
 
+class Interrompido(Projeto):
+    """1M de tokens de saída do opus = US$ 20."""
+    def setUp(self):
+        super().setUp()
+        self.casa = tempfile.TemporaryDirectory()
+        self.addCleanup(self.casa.cleanup)
+        self.env["CLAUDE_CONFIG_DIR"] = self.casa.name
+        self.plano(SQUAD_APROVAR_PLANO="nao")
+        self.t0 = self.estado()["criado_em"]
+
+    def evento(self, tipo, agente_id, **k):
+        with open(os.path.join(self.p, ".squad", "quality", "events.jsonl"), "a") as fh:
+            fh.write(json.dumps({"event": tipo, "ts": self.t0, "session_id": "s1", "agent": "eng-dados", "agent_id": agente_id, **k}) + "\n")
+
+    def transcript(self, nome, *usos):
+        p = Path(self.casa.name, "projects", "x", nome)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("".join(json.dumps({"type": "assistant", "timestamp": ts, "message": {"role": "assistant", "id": f"m{i}", "model": "claude-opus-5-6",
+                                         "usage": {"output_tokens": n}}}) + "\n" for i, (ts, n) in enumerate(usos)))
+        return p
+
+    def gasto(self):
+        return subprocess.run([sys.executable, "-B", ".squad/bin/squad_finops.py", "orcamento", "--run", self.run_id], cwd=self.p,
+                              capture_output=True, text=True, env=self.env).stdout
+
+    def test_soma_quem_caiu_e_o_lider_e_guarda_no_fim(self):
+        self.evento("SubagentStart", "a1")
+        self.evento("SubagentStop", "a1", modelo="claude-opus-5-6", tokens_out=100_000)
+        self.evento("SubagentStart", "a2")
+        antes = (datetime.fromisoformat(self.t0) - timedelta(minutes=2)).isoformat()  # o líder lendo o pedido
+        caiu = self.transcript("s1/subagents/agent-a2.jsonl", (self.t0, 50_000))
+        lider = self.transcript("s1.jsonl", ("2020-01-01T00:00:00Z", 900_000), (antes, 5_000), (self.t0, 20_000))  # 2020 é de outra conversa
+        esperado = "agentes 2.00 + agentes que não terminaram 1.00 + líder 0.50"
+        out = self.gasto()
+        self.assertIn("gasto=3.50", out)
+        self.assertIn(esperado, out)
+        self.squad("final", "--run", self.run_id)
+        caiu.unlink()
+        lider.unlink()
+        self.assertIn("gasto=3.50", self.gasto())  # os transcripts sumiram, o registro ficou
+        t = Path(self.dir, "99-final.md").read_text(encoding="utf-8")
+        self.assertIn("US$ 3.50 = " + esperado, t)
+
+    def test_quem_retomou_e_terminou_conta_uma_vez(self):
+        self.evento("SubagentStart", "a1")
+        self.transcript("s1/subagents/agent-a1.jsonl", (self.t0, 50_000))
+        self.assertIn("gasto=1.00", self.gasto())
+        self.evento("SubagentStop", "a1", modelo="claude-opus-5-6", tokens_out=60_000)
+        self.assertIn("gasto=1.20", self.gasto())
+
+    def test_sem_transcript_avisa_que_esta_incompleto(self):
+        self.evento("SubagentStart", "a1")
+        self.assertIn("INCOMPLETO: sem registro do gasto de eng-dados", self.gasto())
+
+
 class ComGates(Projeto):
     """Projeto com gates de verdade: o build e o teste leem arquivos, então dá para quebrar cada um."""
     GATES = {"data.build": "python3 build.py", "data.test": "python3 testar.py"}
@@ -276,7 +332,8 @@ class Conferencia(ComGates):
             return subprocess.run([sys.executable, "-B", ".claude/hooks/squad_guard.py"], cwd=self.p, capture_output=True, text=True,
                                   input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}, **quem}),
                                   env=dict(self.env, CLAUDE_PROJECT_DIR=self.p)).returncode
-        for cmd in ("python3 .squad/bin/squad.py aprovar --run r --decisao aprovado", "cd . && python3 .squad/bin/squad.py aceitar-escopo --run r --arquivo x"):
+        for cmd in ("python3 .squad/bin/squad.py aprovar --run r --decisao aprovado", "cd . && python3 .squad/bin/squad.py aceitar-escopo --run r --arquivo x",
+                    "python3 .squad/bin/squad.py decidir-risco --run r --id R-1 --decisao aceito --motivo x"):
             self.assertEqual((guard(cmd), guard(cmd, agent_id="a1", agent_type="eng-dados")), (0, 2), cmd)
         self.assertEqual(guard("python3 .squad/bin/squad.py erro listar", agent_id="a1", agent_type="eng-dados"), 0)
 
@@ -293,6 +350,72 @@ class Conferencia(ComGates):
             r = self.squad("passo", "--run", self.run_id, "--passo", "2")
             self.assertEqual(r.returncode, 4)
             self.assertIn(motivo, r.stdout)
+
+
+class Riscos(ComGates):
+    TECNICO = "R-1>eng-dados>2027-01-03>consulta lenta em mês cheio>tecnico"
+    NEGOCIO = "R-2>Bruno>2027-01-03>dezembro pode não fechar no dia 4>negocio"
+
+    def revisao(self, *riscos, it=1):
+        self.grava(f"05-revisao-iter{it}.md", REV.replace("R-1>Marta>2027-01-10>chargeback tardio>tecnico", "; ".join(riscos)))
+        self.squad("passo", "--run", self.run_id, "--passo", "6", "--iter", str(it))
+
+    def decidir(self, decisao, *extra):
+        return self.squad("decidir-risco", "--run", self.run_id, "--id", "R-2", "--decisao", decisao, "--motivo", "pode seguir", *extra)
+
+    def final(self):
+        self.squad("final", "--run", self.run_id)
+        return Path(self.dir, "99-final.md").read_text(encoding="utf-8")
+
+    def test_tecnico_segue_sozinho_e_e_informado(self):
+        self.revisao(self.TECNICO)
+        self.assertIn("PROXIMO: ENCERRAR", self.fim())
+        t = self.final()
+        self.assertIn("**Veredito:** APROVADO", t)
+        self.assertIn("## Riscos técnicos assumidos pelo squad\n- **R-1**", t)
+        self.assertNotIn("aceitos por você", t)
+
+    def test_negocio_espera_o_humano(self):
+        self.revisao(self.TECNICO, self.NEGOCIO)
+        out = self.fim()
+        self.assertIn("PERGUNTAR_RISCO", out)
+        self.assertIn("  R-2: dezembro pode não fechar", out)
+        self.assertNotIn("  R-1:", out)
+        t = self.final()
+        self.assertIn("NAO_APROVADO_RISCO_SEM_ACEITE", t)
+        self.assertIn("(ninguém aceitou)\n- **R-2**", t)
+
+    def test_aceito_fecha_com_as_palavras_do_humano(self):
+        self.revisao(self.NEGOCIO)
+        self.assertEqual(self.decidir("aceito").returncode, 0)
+        self.assertIn("PROXIMO: ENCERRAR", self.fim())
+        t = self.final()
+        self.assertIn("**Veredito:** APROVADO", t)
+        self.assertIn("Você disse: pode seguir", t)
+
+    def test_aceite_nao_vale_para_outro_texto(self):
+        self.revisao(self.NEGOCIO)
+        self.decidir("aceito")
+        self.revisao(self.NEGOCIO.replace("dezembro pode não fechar", "cobrança em dobro"))
+        self.assertIn("PERGUNTAR_RISCO", self.fim())
+
+    def test_recusado_vira_ticket(self):
+        self.revisao(self.NEGOCIO)
+        self.assertIn("--dono", self.decidir("recusado").stderr)
+        self.decidir("recusado", "--dono", "eng-dados")
+        self.assertRegex(self.fim(), r"NOVA_ITERACAO 2\n  eng-dados \(modelo \w+\): R-2 \[ALTA\] risco recusado")
+        self.assertIn("NAO_APROVADO_RISCO_SEM_ACEITE", self.final())
+
+    def test_na_duvida_e_do_humano(self):
+        for risco in ("R-2>Bruno>2027-01-03>sem tipo", "R-2>Bruno>2027-01-03>muda a BR-017>tecnico", "R-2>Bruno>2027-01-03>CPF no log>tecnico"):
+            self.revisao(risco)
+            self.assertIn("PERGUNTAR_RISCO", self.fim(), risco)
+
+    def test_kit_sem_humano_nao_trava_mas_nao_diz_aceito(self):
+        self.revisao(self.NEGOCIO)
+        self.assertIn("PROXIMO: ENCERRAR", self.squad("fim-iteracao", "--run", self.run_id, "--iter", "1", SQUAD_APROVAR_PLANO="nao").stdout)
+        self.squad("final", "--run", self.run_id, SQUAD_APROVAR_PLANO="nao")
+        self.assertIn("(ninguém aceitou)", Path(self.dir, "99-final.md").read_text(encoding="utf-8"))
 
 
 class Memoria(ComGates):

@@ -29,7 +29,7 @@ def historico():
     """{agente: [custo por chamada]} dos runs anteriores deste projeto."""
     precos, ultimo, out = F.load_prices(), {}, defaultdict(list)
     for e in F.read_jsonl(os.path.join(F.ROOT, ".squad", "quality", "events.jsonl")):
-        if e.get("event") == "SubagentStop":
+        if e.get("event") == "SubagentStop" and not e.get("interrompido"):  # trabalho pela metade puxaria a média para baixo
             ultimo[e.get("agent_id") or id(e)] = e
     for e in ultimo.values():
         c = F.cost_of(e.get("modelo") or "", {k: int(e.get(k) or 0) for k in F.TOKEN_KEYS}, precos)

@@ -234,7 +234,7 @@ def build_report(ledger, events):
                        f"{cost_txt} | {bash_ok[a]} | {bash_fail[a]} | {blocks[a]} |")
         out += ["", f"Custo total de subagentes: **US$ {total_cost:,.2f}**"
                 + ("" if priced_all else " (parcial: há modelos sem preço em .squad/finops/precos.json)")
-                + ". A sessão do líder não entra nessa conta."]
+                + ". A sessão do líder fica fora desta tabela; o gasto de cada run, em custos.md, inclui o líder."]
     else:
         out.append("_Sem telemetria ainda._")
     out.append("")

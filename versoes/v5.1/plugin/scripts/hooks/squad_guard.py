@@ -174,7 +174,7 @@ def is_exempt(segment, exempt_prefixes):
 PAINEL_HUMANO = re.compile(r"/api/(pr|mensagem|resposta|retomada)\b|\.squad/painel/(perguntas|mensagens|entregues)")
 
 # o líder registra a decisão depois de perguntar ao humano; um subagente não fala com o humano
-DECISAO_HUMANA = re.compile(r"squad\.py[\"']?\s+(aprovar|aceitar-escopo)\b")
+DECISAO_HUMANA = re.compile(r"squad\.py[\"']?\s+(aprovar|aceitar-escopo|decidir-risco)\b")
 
 
 def check(command, rules, subagente=False):

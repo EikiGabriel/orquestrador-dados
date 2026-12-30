@@ -1,6 +1,11 @@
 # Histórico do Data Squad
 
 ## v5.1 (2026-12-25): painel ao vivo
+- **Correções vindas do desafio no Databricks (2026-12-30):**
+  - **gasto completo:** o total do run soma também os agentes que caíram ou foram parados e a conversa do líder, e mostra cada parte. Antes, um run de US$ 13,91 aparecia como US$ 9,01. Se o registro de um agente sumiu, o total sai como INCOMPLETO;
+  - **aceite de risco:** o revisor classifica cada risco como `negocio` ou `tecnico`. Risco técnico, o squad assume e informa. Risco de negócio espera a resposta do humano (`PERGUNTAR_RISCO` e `squad.py decidir-risco`); sem ela, o run fecha como `NAO_APROVADO_RISCO_SEM_ACEITE`. Antes, o relatório listava como "aceitos" riscos que ninguém tinha aceitado;
+  - o painel do exemplo do Databricks usava a versão 1 do formato de tabela, que não aparece na tela; agora usa a 2;
+  - o kit desliga o limite de 10 minutos que o `claude -p` impõe a agentes em segundo plano (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`).
 - **Conferência por script, `.pbix` e memória de erros (2026-12-28):**
   - `squad.py conferencia` roda os gates obrigatórios, confere se cada CA aponta para um teste que existe e se os arquivos mudados estavam no plano (bloco `squad:escopo`, agora obrigatório nos modos M e G). Reprovou, o run não fecha como aprovado, mesmo com o ok do revisor. O revisor deixa de repetir os gates;
   - `squad_powerbi.py` lê `.pbit` e `.pbix`. O modelo do `.pbix` precisa da biblioteca opcional `pbixray`; sem ela, a leitura é parcial. Checkpoints nunca commitam `.pbix`;

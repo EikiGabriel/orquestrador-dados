@@ -100,9 +100,9 @@ def install_state(proj, plan, atualizar_config):
             plan.kept.append(shown + (" (use --atualizar-config)" if rel in CONFIG else ""))
     for src, rel in walk_files(os.path.join(PLUGIN_ROOT, "scripts", "bin")):
         plan.copy(src, os.path.join(proj, SQ, "bin", rel), f"{SQ}/bin/{rel}")
-    # mascaramento de segredos: mesmo módulo nos hooks e no squad.py
-    plan.copy(os.path.join(PLUGIN_ROOT, "scripts", "hooks", "squad_segredos.py"),
-              os.path.join(proj, SQ, "bin", "squad_segredos.py"), f"{SQ}/bin/squad_segredos.py")
+    # mesmos módulos nos hooks e nos scripts: mascaramento de segredos e leitura do uso de tokens
+    for nome in ("squad_segredos.py", "squad_common.py"):
+        plan.copy(os.path.join(PLUGIN_ROOT, "scripts", "hooks", nome), os.path.join(proj, SQ, "bin", nome), f"{SQ}/bin/{nome}")
     if not plan.dry:
         os.makedirs(os.path.join(proj, SQ, "runs"), exist_ok=True)
         with open(os.path.join(proj, SQ, "VERSAO"), "w", encoding="utf-8") as fh:
